@@ -65,14 +65,32 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
 .verdict strong{font-size:18px}
 .chart{position:relative;height:300px;margin-top:14px}.chart svg{position:absolute;inset:0;width:100%;height:100%}
 .chart text{font:12px Archivo,system-ui,sans-serif;fill:var(--mute)}
+.tabs{display:flex;gap:4px;max-width:1240px;margin:auto;padding:14px max(5vw,16px) 0;font-size:15px}
+.tabs a{text-decoration:none;padding:8px 14px;border-radius:8px;color:var(--mute);font-weight:600}
+.tabs a[aria-current]{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.upd{font-size:13px;color:var(--mute);margin:8px 0 0}
+.toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:16px 0}.toc a{color:var(--mute)}
+#rKpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin-top:16px}
+.rsec{margin-top:40px;padding-top:18px;border-top:1px solid var(--line)}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:18px;margin-top:12px}
+.rcard{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}.rcard.wide{grid-column:1/-1}
+.rcard h3{margin:0 0 4px;font-size:17px}.rcard .note{color:var(--mute);font-size:13px;margin:0 0 8px;max-width:80ch}
+.pv{font-size:12px;font-weight:600;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 6px;white-space:nowrap}.pv.yes{color:var(--hi);border-color:var(--hi)}
+.rc{position:relative;min-height:60px}.rc svg{display:block;width:100%;overflow:visible}
+.rc text{font:12px Archivo,system-ui,sans-serif;fill:var(--mute);font-variant-numeric:tabular-nums}.rc text.lbl{fill:var(--ink)}
+.rc .axis path,.rc .axis line{stroke:var(--line)}.rc .grid line{stroke:var(--line);stroke-opacity:.6}
+.rtip{position:fixed;z-index:9;pointer-events:none;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 6px 20px -8px #0006;border-radius:6px;padding:4px 8px;font-size:13px;max-width:min(90vw,420px)}
 @media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.board{margin:auto}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-7.5em;color:var(--mute);white-space:normal}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){.prog i{transition:none}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.js"></script>
+<script src="research.js" defer></script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<nav class="tabs" aria-label="Sections"><a href="#" data-v="analyze">Your opponents</a><a href="#research" data-v="research">Research: how common is cheating?</a></nav>
+<main id="v-analyze">
 <div class="band">
   <h1>Which of your opponents probably cheated?</h1>
   <p class="sub">Scores every opponent from your recent Chess.com games using public data: account closures for fair-play violations, account age, accuracy far above their rating, and sudden rating jumps. It's a risk score, not proof.</p>
@@ -134,14 +152,43 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
     <ul>
       <li><b>Confirmed:</b> if Chess.com has closed the account for fair-play violations, risk is shown as 99%. That's the only hard evidence.</li>
       <li><b>Accuracy vs. expected:</b> uses the game-review accuracy Chess.com stores on a game (it only exists for reviewed games). Expected accuracy is a rough curve from their rating (about 64% at 800, 76% at 1600, 88% at 2400). One great game means little; a pattern does.</li>
-      <li><b>New account</b> (under 30 / 90 / 365 days), <b>rating jump</b> since your game (+150 / +300), <b>closed account</b> for other reasons, and a <b>70%+ win rate</b> over 50+ games each add weight.</li>
-      <li>Weights go through a logistic curve, starting near 4% with no signals. They're hand-set, not trained on Chess.com's data, so read the score as a ranking for what to review, not a probability you can prove.</li>
+      <li><b>Rating jump</b> since your game (+150 / +300), <b>closed account</b> for other reasons, and a <b>70%+ win rate</b> over 50+ games each add weight.</li>
+      <li><b>Starting point and account age come from data.</b> The score starts at the share of opponents that get closed for fair play in the <a href="#research">daily research sample</a> (lag-adjusted), and an opponent's account age at your game, plus the time control, moves it by weights measured in that sample. Both update every day. If the research data can't load, the old hand-set values are used (a 4% start and fixed age weights).</li>
+      <li>The other signals (accuracy, rating jump, closed account, win rate, engine check) still have hand-set weights, so read the score as a ranking for what to review, not a probability you can prove.</li>
       <li><b>Engine check:</b> replays the games in Stockfish 10 in your browser. From move 9 on, it skips forced moves and positions already decided (over 5 pawns), then measures how often each side played the engine's top move or a top-3 move, and the average centipawn loss (how much worse each move was than the best, in hundredths of a pawn). Your own moves in the same games are the baseline. It also compares how evenly each side spent time per move (from the clock data in the game record): suspiciously even timing is a known red flag. "Typical" ranges are rough figures for blitz and rapid and shift with engine depth. A strong player can match the engine often without cheating, and a careful cheater may only use it a few times per game.</li>
       <li><b>Report:</b> shown for active players with risk of 25% or more, or an engine check showing signs. It copies an evidence note (game links, engine figures, other signals) and opens their profile. There, click ⋯ → Report, choose Cheating, and paste the note.</li>
       <li>Chess.com's own detection uses move-level data it doesn't publish. Report suspicions to Chess.com rather than accusing a player in public.</li>
     </ul>
   </details>
 </div>
+</main>
+
+<main id="v-research" hidden>
+<div class="band">
+  <h1>How many Chess.com players cheat?</h1>
+  <p class="sub" id="rTake">Loading the latest numbers…</p>
+  <p class="upd" id="rUpd"></p>
+  <nav class="toc"><a href="#s-time">Over time</a><a href="#s-when">When</a><a href="#s-who">Who</a><a href="#s-where">Where</a><a href="#s-impact">Impact</a><a href="#s-type">Type</a><a href="#s-model">Your risk score</a><a href="#s-tests">Tests</a></nav>
+  <div class="figs" id="rKpis"></div>
+  <div id="rBody"></div>
+  <h2 id="s-model" class="rsec">7 · How this feeds your risk score</h2>
+  <div id="rModel"></div>
+  <h2 id="s-tests" class="rsec">8 · Which differences are real?</h2>
+  <p class="sub">A p-value below 0.05 means a difference is unlikely to be chance. About 15 tests run here, so values near 0.05 are weak.</p>
+  <div class="scroll cmp"><table class="stack"><thead><tr><th>Dimension</th><th>p-value</th><th>Verdict</th></tr></thead><tbody id="rTests"></tbody></table></div>
+  <details>
+    <summary>Method, scale and limits</summary>
+    <ul>
+      <li><b>Sample.</b> 420 players drawn at random from Chess.com's country lists in 30 countries (14 each). Every day, all their standard-chess games from the last 8 weeks are pulled from the public API, and every opponent's profile is re-checked for the status "closed for fair play violations".</li>
+      <li><b>Daily estimate.</b> Uses a stable group of players active at both ends of the window. Each day's raw share is divided by the share of bans already visible at that game's age. That share comes from the time between a game and the banned account's last login, on games at least 40 days old, collected across daily runs. Bans that arrive more than 40 days later aren't counted, so the true rate is somewhat higher.</li>
+      <li><b>Starting rating and climb.</b> Compares banned opponents with 800 random clean opponents: rating after the first rated game, and the change to the latest rating.</li>
+      <li><b>Scale.</b> Chess.com reported 135,344 fair-play closures in August 2026, consistent with roughly 1% of active players caught each month.</li>
+      <li><b>Limits.</b> This counts caught cheaters only. The sample leans toward lower ratings, because country lists favour new and active players. Country is self-reported. Hours are in UTC (Pacific is UTC−8). Cheater types are behaviour patterns, not confirmed methods. Chess.com doesn't publish per-account reasons.</li>
+      <li><b>Updates.</b> A GitHub Action reruns the whole study every day at about 2am Pacific. The code is in <a href="https://github.com/OlivierW/chess-fairplay-radar/tree/main/research">research/update.py</a>.</li>
+    </ul>
+  </details>
+</div>
+</main>
 
 <script>
 {
@@ -177,13 +224,21 @@ const expAcc=r=>Math.min(92,52+0.015*(r||1200));
 const DRAW=new Set(['agreed','repetition','stalemate','insufficient','50move','timevsinsufficient']);
 const outcome=res=>res==='win'?1:DRAW.has(res)?0.5:0;
 
+/* Prior and account-age weights come from the daily research sample when it has loaded (research.js). */
+let MODEL=null;
+const logit=p=>Math.log(p/(1-p));
 function score(o,ind=false){
   const why=[];let pts=0;
+  const M=MODEL;
   const st=o.profile?.status||'';
   if(o.profile===null)why.push('Account no longer exists');
   if(st==='closed:fair_play_violations')return{risk:99,why:['Closed by Chess.com for fair-play violations'],confirmed:true};
   if(st.startsWith('closed')||o.profile===null){pts+=1.0;if(st)why.push('Account closed')}
-  if(o.age!=null){
+  if(M&&o.ageAtGame!=null){
+    const b=M.age.find(a=>o.ageAtGame<=a.max_days);
+    if(b){pts+=b.w;if(b.w>=0.4)why.push(`Account ${o.ageAtGame} days old at your game (${b.pct.toFixed(1)}% of such opponents get closed)`)}
+    const t=M.tc[o.tc];if(t)pts+=t;
+  }else if(o.age!=null){
     if(o.age<30){pts+=1.5;why.push('Account under 30 days old')}
     else if(o.age<90){pts+=1.0;why.push('Account under 90 days old')}
     else if(o.age<365){pts+=0.4;why.push('Account under a year old')}
@@ -200,7 +255,8 @@ function score(o,ind=false){
   if(!ind&&o.games>0&&o.oppPts===o.games){pts+=0.3}
   if(ind){}else if(o.eng?.level==='high'){pts+=2.0;why.push('Engine check: strongly engine-like play')}
   else if(o.eng?.level==='moderate'){pts+=1.0;why.push('Engine check: some engine-like signs')}
-  const risk=Math.round(Math.min(95,100/(1+Math.exp(-(-3.2+pts)))));
+  const base=M?logit(Math.min(0.2,Math.max(0.002,M.prior_pct/100))):-3.2;
+  const risk=Math.round(Math.min(95,100/(1+Math.exp(-(base+pts)))));
   return{risk,why,confirmed:false};
 }
 
@@ -232,6 +288,7 @@ async function analyze(e){
       }
       $('pb').style.width=(10*(i+1)/urls.length)+'%';
     }
+    if(window.fprResearchData){try{MODEL=(await window.fprResearchData()).model||null}catch(e){MODEL=null}}
     const list=[...opp.values()];
     if(!list.length){msg('No standard games found for that period and time control.');show([]);return}
     msg(`Checking ${list.length} opponents…`);
@@ -260,6 +317,7 @@ function enrich(o){
   o.now=s?.last?.rating??null;
   if(s?.record){const r=s.record,n=r.win+r.loss+r.draw;o.wrN=n;o.wr=n?r.win/n:null}
   o.age=o.profile?.joined?Math.floor((Date.now()/1000-o.profile.joined)/DAY):null;
+  o.ageAtGame=o.profile?.joined&&o.list[0]?Math.max(0,Math.floor((o.list[0].end-o.profile.joined)/DAY)):null;
   const acc=o.list.filter(g=>typeof g.acc==='number').map(g=>({...g,x:g.acc-expAcc(g.rating)}));
   o.accN=acc.length;
   if(acc.length){const best=acc.reduce((a,b)=>b.x>a.x?b:a);o.accX=best.x;o.accBest=best;o.accMeanX=acc.reduce((s,g)=>s+g.x,0)/acc.length}
@@ -570,6 +628,14 @@ $('tb').addEventListener('click',e=>{const b=e.target.closest('.ec');if(!b)retur
 
 function msg(t){$('msg').textContent=t}
 
+function route(){
+  const r=location.hash.startsWith('#research')||/^#s-/.test(location.hash);
+  $('v-analyze').hidden=r;$('v-research').hidden=!r;
+  for(const a of document.querySelectorAll('.tabs a'))a.toggleAttribute('aria-current',(a.dataset.v==='research')===r);
+  if(r){document.title='Research · Fair-Play Radar';const go=()=>window.fprOpenResearch?window.fprOpenResearch():setTimeout(go,50);go()}
+  else document.title='Fair-Play Radar';
+}
+addEventListener('hashchange',route);route();
 $('f').addEventListener('submit',analyze);
 $('q').addEventListener('input',render);
 $('flt').addEventListener('change',render);
