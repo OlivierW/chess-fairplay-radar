@@ -2,7 +2,11 @@ name: Daily research update
 
 on:
   schedule:
-    - cron: "17 10 * * *"   # 10:17 UTC = 2:17 am Pacific, every day
+    # GitHub sometimes skips or drops scheduled runs, so there are two backups;
+    # the "check" job skips a run when today's data is already published.
+    - cron: "17 10 * * *"   # 10:17 UTC = 2:17 am Pacific
+    - cron: "47 14 * * *"   # 6:47 am Pacific (backup)
+    - cron: "23 19 * * *"   # 11:23 am Pacific (backup)
   workflow_dispatch: {}
 
 permissions:
@@ -13,7 +17,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.c.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: c
+        run: |
+          last=$(python3 -c "import json;print(json.load(open('data/research/latest.json'))['updated'][:10])" 2>/dev/null || echo none)
+          today=$(date -u +%F)
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$last" = "$today" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; echo "Already updated today"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+
   update:
+    needs: check
+    if: needs.check.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
