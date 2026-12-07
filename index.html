@@ -160,9 +160,9 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
       <li><b>Accuracy vs. expected:</b> uses the game-review accuracy Chess.com stores on a game (it only exists for reviewed games). Expected accuracy is a rough curve from their rating (about 64% at 800, 76% at 1600, 88% at 2400). One great game means little; a pattern does.</li>
       <li><b>Rating jump</b> since your game (+150 / +300), <b>closed account</b> for other reasons, and a <b>70%+ win rate</b> over 50+ games each add weight.</li>
       <li><b>The score is fitted to data.</b> Every night the <a href="#research">research sample</a> fits a model on about 6,000 opponents: which ones Chess.com later closed for fair play, given their account age at your game, game type, accuracy above their rating norm, rating jump since the game and win rate. The score is that model's estimated chance the opponent gets caught, so it's a real probability, and most opponents sit near 1%. 10% means about 8 times the usual rate.</li>
-      <li>Two signals keep hand-set weights because the study can't measure them: the in-browser engine check and an account closed for other reasons. If the research data can't load, the older hand-set score is used.</li>
+      <li>The engine check was calibrated in a separate study. We ran this same check on the games of 1,530 opponents. A "strongly engine-like" verdict multiplies the odds by about 2.7. "Some signs" made no measurable difference, so it no longer moves the score. With only 1–3 games, most low-rated opponents get "too few moves". Only "closed for other reasons" keeps a hand-set weight. If the research data can't load, the older hand-set score is used.</li>
       <li><b>Engine check:</b> replays the games in Stockfish 10 in your browser. From move 9 on, it skips forced moves and positions already decided (over 5 pawns), then measures how often each side played the engine's top move or a top-3 move, and the average centipawn loss (how much worse each move was than the best, in hundredths of a pawn). Your own moves in the same games are the baseline. It also compares how evenly each side spent time per move (from the clock data in the game record): suspiciously even timing is a known red flag. "Typical" ranges are rough figures for blitz and rapid and shift with engine depth. A strong player can match the engine often without cheating, and a careful cheater may only use it a few times per game.</li>
-      <li><b>Report:</b> shown for active players with risk of 10% or more, or an engine check showing signs. It copies an evidence note (game links, engine figures, other signals) and opens their profile. There, click ⋯ → Report, choose Cheating, and paste the note.</li>
+      <li><b>Report:</b> shown for active players with risk of 10% or more, or a strongly engine-like engine check. It copies an evidence note (game links, engine figures, other signals) and opens their profile. There, click ⋯ → Report, choose Cheating, and paste the note.</li>
       <li>Chess.com's own detection uses move-level data it doesn't publish. Report suspicions to Chess.com rather than accusing a player in public.</li>
     </ul>
   </details>
@@ -280,8 +280,9 @@ function score(o,ind=false){
     else if(d>300){pts+=1.0;why.push(`Rating up ${d} since your game`)}else if(d>150){pts+=0.5;why.push(`Rating up ${d} since your game`)}}
   if(o.wr!=null&&o.wrN>=50&&o.wr>0.7){pts+=v2?M.wr70:0.8;why.push(`Wins ${(o.wr*100).toFixed(0)}% of ${o.tc} games`)}
   if(!v2&&!ind&&o.games>0&&o.oppPts===o.games){pts+=0.3}
-  if(ind){}else if(o.eng?.level==='high'){pts+=2.0;why.push('Engine check: strongly engine-like play')}
-  else if(o.eng?.level==='moderate'){pts+=1.0;why.push('Engine check: some engine-like signs')}
+  const E=v2&&M.engine?M.engine:{high:2.0,moderate:1.0};
+  if(ind){}else if(o.eng?.level==='high'){pts+=E.high;why.push('Engine check: strongly engine-like play')}
+  else if(o.eng?.level==='moderate'){pts+=E.moderate;why.push('Engine check: some engine-like signs (weak evidence on its own)')}
   const base=v2?M.intercept:M?logit(Math.min(0.2,Math.max(0.002,M.prior_pct/100))):-3.2;
   const p=100/(1+Math.exp(-(base+pts)));
   const risk=p<1?Math.round(p*10)/10:Math.round(Math.min(95,p));
@@ -496,7 +497,7 @@ function render(){
       <td class="n">${acc}</td>
       <td class="why">${esc(o.why.join(' · ')||'No signals')}</td>
       <td>${o.eng?`<button class="ec" type="button" data-n="${esc(o.name)}">${esc(LEVEL[o.eng.level])}</button>`:o.list.some(g=>g.pgn)?`<button class="ec" type="button" data-n="${esc(o.name)}">Run</button>`:'—'}
-        ${!o.confirmed&&o.profile!==null&&!String(o.profile?.status).startsWith('closed')&&(o.risk>=10||o.eng?.level==='high'||o.eng?.level==='moderate')?`<button class="ec rp" type="button" data-n="${esc(o.name)}">Report</button>`:''}</td></tr>`}).join('');
+        ${!o.confirmed&&o.profile!==null&&!String(o.profile?.status).startsWith('closed')&&(o.risk>=10||o.eng?.level==='high')?`<button class="ec rp" type="button" data-n="${esc(o.name)}">Report</button>`:''}</td></tr>`}).join('');
 }
 
 /* ---------- Engine check ---------- */

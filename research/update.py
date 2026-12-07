@@ -616,7 +616,10 @@ if n_clean_s > 200 and sum(u in ban for u in rows_m) > 50:
              "tc": {"bullet": W["tc:bullet"], "blitz": 0.0, "rapid": W["tc:rapid"], "daily": W["tc:daily"]},
              "acc": [{"min": 4, "w": W["acc:4"]}, {"min": 8, "w": W["acc:8"]}, {"min": 15, "w": W["acc:15"]}],
              "jump": [{"min": 150, "w": W["jump:150"]}, {"min": 300, "w": W["jump:300"]}],
-             "wr70": W["wr70"], "n": len(rows_m), "positives": int(y.sum()), "auc": round(auc, 3) if auc else None,
+             "wr70": W["wr70"], "n": len(rows_m),
+             # One-off study (research/engine-study): the Radar's own Stockfish check run on 1,530 opponents'
+             # games, fitted alongside the signals above. "Some signs" showed no effect; "engine-like" ~x2.7.
+             "engine": {"high": 0.98, "moderate": 0.0, "high_ci": [0.29, 1.91], "n": 1530, "study": "2026-12-07"}, "positives": int(y.sum()), "auc": round(auc, 3) if auc else None,
              "base_pct": round(100 / (1 + math.exp(-b0)), 2),
              "note": "Logistic regression on all banned opponents plus a random sample of open ones (weighted back to the population), case-control logistic regression (L2 penalty 0.5), intercept corrected for sampling. Intercept = an opponent with a 3+ year account, blitz, no signals, shifted to the lag-adjusted rate."}
     log("model", json.dumps({k: MODEL[k] for k in ("intercept", "base_pct", "n", "positives", "auc")}), json.dumps(W))

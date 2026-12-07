@@ -129,11 +129,11 @@ function build() {
   const ageRows = m.age.map(a => row('Account age at your game: ' + a.label, a.w, a.games != null ? nf(a.games) : '—', a.pct != null ? p2(a.pct) : '—')).join('');
   const tcRows = Object.entries(m.tc).map(([k, w]) => row('Game type: ' + k, w)).join('');
   if (m.version >= 2) {
-    $('rModel').innerHTML = `<p class="sub">Each night the Radar's risk score is refitted on this sample: ${nf(m.n)} opponents, ${nf(m.positives)} of them closed for fair play. It's a logistic regression, so signals that go together (a new account that also climbs fast) aren't counted twice. An opponent with a 3+ year account, playing blitz, with no other signals, scores <b>${p2(m.base_pct)}</b>. Each signal below multiplies those odds. How well the model separates closed from open accounts (AUC, where 0.5 is a coin flip and 1.0 perfect): <b>${m.auc ?? '—'}</b>. The engine check and "closed for other reasons" keep hand-set weights because this study can't measure them.</p>` +
+    $('rModel').innerHTML = `<p class="sub">Each night the Radar's risk score is refitted on this sample: ${nf(m.n)} opponents, ${nf(m.positives)} of them closed for fair play. It's a logistic regression, so signals that go together (a new account that also climbs fast) aren't counted twice. An opponent with a 3+ year account, playing blitz, with no other signals, scores <b>${p2(m.base_pct)}</b>. Each signal below multiplies those odds. How well the model separates closed from open accounts (AUC, where 0.5 is a coin flip and 1.0 perfect): <b>${m.auc ?? '—'}</b>. The engine-check weights come from a separate study of 1,530 opponents. Only "closed for other reasons" keeps a hand-set weight.</p>` +
       head + ageRows + tcRows +
       m.acc.map(a => row(`Accuracy more than ${a.min} pts above rating norm`, a.w)).join('') +
       m.jump.map(a => row(`Rating up more than ${a.min} since your game`, a.w)).join('') +
-      row('Wins 70%+ of 50+ games', m.wr70) + '</tbody></table></div>';
+      row('Wins 70%+ of 50+ games', m.wr70) + (m.engine ? row('Engine check: strongly engine-like (separate study)', m.engine.high) + row('Engine check: some signs (no measurable effect)', m.engine.moderate) : '') + '</tbody></table></div>';
   } else {
     $('rModel').innerHTML = `<p class="sub">The Radar's risk score starts from the lag-adjusted daily rate, <b>${p2(m.prior_pct)}</b>, and account age and game type move it by the weights below, recalculated every day.</p>` + head + ageRows + tcRows + '</tbody></table></div>';
   }
