@@ -82,6 +82,10 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
 .rc text{font:12px Archivo,system-ui,sans-serif;fill:var(--mute);font-variant-numeric:tabular-nums}.rc text.lbl{fill:var(--ink)}
 .rc .axis path,.rc .axis line{stroke:var(--line)}.rc .grid line{stroke:var(--line);stroke-opacity:.6}
 .rtip{position:fixed;z-index:9;pointer-events:none;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 6px 20px -8px #0006;border-radius:6px;padding:4px 8px;font-size:13px;max-width:min(90vw,420px)}
+.alerts{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:760px}
+.alerts h2{font-size:22px}.alerts form{margin-top:12px}.alerts input[type=email]{min-width:min(100%,260px)}
+.alerts .fine{font-size:13px;color:var(--mute);margin:10px 0 0}.alerts .hp{position:absolute;left:-9999px}
+#alMsg{font-size:14px;margin-top:8px;min-height:1.4em}
 @media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.board{margin:auto}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-7.5em;color:var(--mute);white-space:normal}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){.prog i{transition:none}}
@@ -191,6 +195,19 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
   </details>
 </div>
 </main>
+
+<div class="band"><section class="alerts" id="alerts" aria-labelledby="alT">
+  <h2 id="alT">Get alerts (coming soon)</h2>
+  <p class="sub">We're building email alerts: we'd tell you when an opponent you played gets closed for fair play, or starts to look suspicious. Join the list and we'll write once when it launches.</p>
+  <form id="alF">
+    <label>Email<input type="email" id="alE" required autocomplete="email" placeholder="you@example.com"></label>
+    <label>Chess.com username (optional)<input id="alU" autocomplete="off"></label>
+    <input class="hp" id="alW" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button class="go" id="alB">Join the list</button>
+  </form>
+  <div id="alMsg" role="status"></div>
+  <p class="fine">We only use your email to tell you about alerts. We never share it. <a href="#" id="alR">Remove my email</a></p>
+</section></div>
 
 <script>
 {
@@ -639,6 +656,19 @@ $('tb').addEventListener('click',e=>{const b=e.target.closest('.ec');if(!b)retur
 
 function msg(t){$('msg').textContent=t}
 
+async function alertsPost(remove){
+  const email=$('alE').value.trim();if(!email){$('alMsg').textContent='Enter your email first.';return}
+  $('alB').disabled=true;
+  try{
+    const r=await fetch('/api/waitlist',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({email,username:$('alU').value.trim(),website:$('alW').value,remove,source:location.hash.startsWith('#research')?'research':'radar'})});
+    const d=await r.json().catch(()=>({}));
+    $('alMsg').textContent=d.ok?(remove?'Removed. We no longer have your email.':'You\'re on the list. Thank you!'):(d.error||'Something went wrong. Try again later.');
+  }catch(e){$('alMsg').textContent='Could not reach the server. Try again later.'}
+  finally{$('alB').disabled=false}
+}
+$('alF').addEventListener('submit',e=>{e.preventDefault();alertsPost(false)});
+$('alR').addEventListener('click',e=>{e.preventDefault();alertsPost(true)});
 function route(){
   const r=location.hash.startsWith('#research')||/^#s-/.test(location.hash);
   $('v-analyze').hidden=r;$('v-research').hidden=!r;
