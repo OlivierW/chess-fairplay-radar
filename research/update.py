@@ -586,26 +586,25 @@ if n_clean_s > 200 and sum(u in ban for u in rows_m) > 50:
     import numpy as np
     X = np.array([[1.0] + [1.0 if k in features(u) else 0.0 for k in FEATS] for u in rows_m])
     y = np.array([1.0 if u in ban else 0.0 for u in rows_m])
-    wgt = np.where(y == 1, 1.0, n_clean_all / n_clean_s)      # undo the sampling of open accounts
-    wgt = wgt * len(y) / wgt.sum()
-    LAM = 2.0
+    # Case-control fit: all banned + a random share of open accounts. Slopes are unbiased
+    # unweighted; only the intercept needs the sampling correction (+ log of the sampling rate).
+    LAM = 0.5
 
     def nll(b):
         z = X @ b
-        return float(np.sum(wgt * (np.logaddexp(0, z) - y * z)) + LAM * np.sum(b[1:] ** 2))
+        return float(np.sum(np.logaddexp(0, z) - y * z) + LAM * np.sum(b[1:] ** 2))
 
     def grad(b):
         pr = 1 / (1 + np.exp(-(X @ b)))
-        g_ = X.T @ (wgt * (pr - y))
+        g_ = X.T @ (pr - y)
         g_[1:] += 2 * LAM * b[1:]
         return g_
 
     fit = minimize(nll, np.zeros(X.shape[1]), jac=grad, method="L-BFGS-B")
     b = fit.x
-    # rescale the weighted sample back to the population, then to the lag-adjusted rate
     lo = lambda p_: math.log(p_ / (1 - p_))
-    shift = lo(max(1e-4, adj_mean / 100)) - lo(max(1e-4, op / 100)) if op else 0
-    b0 = b[0] + shift
+    b0 = b[0] + math.log(n_clean_s / n_clean_all)                     # back to the population
+    b0 += lo(max(1e-4, adj_mean / 100)) - lo(max(1e-4, op / 100)) if op else 0   # to the lag-adjusted rate
     W = dict(zip(FEATS, (round(float(v), 2) for v in b[1:])))
     pr = 1 / (1 + np.exp(-(X @ b)))
     pos, neg = pr[y == 1], pr[y == 0]
@@ -619,7 +618,7 @@ if n_clean_s > 200 and sum(u in ban for u in rows_m) > 50:
              "jump": [{"min": 150, "w": W["jump:150"]}, {"min": 300, "w": W["jump:300"]}],
              "wr70": W["wr70"], "n": len(rows_m), "positives": int(y.sum()), "auc": round(auc, 3) if auc else None,
              "base_pct": round(100 / (1 + math.exp(-b0)), 2),
-             "note": "Logistic regression on all banned opponents plus a random sample of open ones (weighted back to the population), L2 penalty 2. Intercept = an opponent with a 3+ year account, blitz, no signals, shifted to the lag-adjusted rate."}
+             "note": "Logistic regression on all banned opponents plus a random sample of open ones (weighted back to the population), case-control logistic regression (L2 penalty 0.5), intercept corrected for sampling. Intercept = an opponent with a 3+ year account, blitz, no signals, shifted to the lag-adjusted rate."}
     log("model", json.dumps({k: MODEL[k] for k in ("intercept", "base_pct", "n", "positives", "auc")}), json.dumps(W))
 if MODEL is None:   # not enough data yet: v1 model (prior + account-age odds ratios)
     base_p = gb / max(1, len(G)); M_ = 300
