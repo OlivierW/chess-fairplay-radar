@@ -117,7 +117,7 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
 <div class="band" id="ts" hidden>
   <h2 id="tsT">Share of your games against suspected cheaters, per day</h2>
   <p class="sub" id="tsS"></p>
-  <div class="tools" style="margin-top:12px"><label>Count as suspected<select id="tsTh"><option value="20">Risk ≥ 20%</option><option value="25" selected>Risk ≥ 25%</option><option value="50">Risk ≥ 50%</option><option value="101">Confirmed only</option></select></label></div>
+  <div class="tools" style="margin-top:12px"><label>Count as suspected<select id="tsTh"><option value="5">Risk ≥ 5%</option><option value="10" selected>Risk ≥ 10%</option><option value="25">Risk ≥ 25%</option><option value="50">Risk ≥ 50%</option><option value="101">Confirmed only</option></select></label></div>
   <div class="chart" id="tsF"><svg id="tsSvg" role="img" aria-label="Daily share of games against suspected and confirmed cheaters"></svg></div>
   <div class="key"><span><i style="background:var(--hi)"></i>Confirmed (closed for fair play)</span><span><i style="background:var(--mid)"></i>Suspected</span><span><i style="background:var(--ink);height:3px;border-radius:0;vertical-align:3px"></i>7-day average</span></div>
 </div>
@@ -141,7 +141,7 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
 <div class="band" id="res" hidden>
   <div class="tools">
     <label>Search<input id="q" placeholder="Opponent name"></label>
-    <label>Show<select id="flt"><option value="0">All opponents</option><option value="25">Risk ≥ 25%</option><option value="50">Risk ≥ 50%</option><option value="99">Confirmed closures</option></select></label>
+    <label>Show<select id="flt"><option value="0">All opponents</option><option value="5">Risk ≥ 5%</option><option value="10">Risk ≥ 10%</option><option value="25">Risk ≥ 25%</option><option value="50">Risk ≥ 50%</option><option value="99">Confirmed closures</option></select></label>
     <label>Engine depth<select id="dep"><option value="10">10 (fast)</option><option value="12" selected>12</option><option value="14">14 (slow)</option></select></label>
     <label>Games per check<select id="ng"><option>1</option><option selected>3</option><option>5</option></select></label>
     <button id="cp" type="button">Copy as CSV</button>
@@ -155,10 +155,10 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
       <li><b>Confirmed:</b> if Chess.com has closed the account for fair-play violations, risk is shown as 99%. That's the only hard evidence.</li>
       <li><b>Accuracy vs. expected:</b> uses the game-review accuracy Chess.com stores on a game (it only exists for reviewed games). Expected accuracy is a rough curve from their rating (about 64% at 800, 76% at 1600, 88% at 2400). One great game means little; a pattern does.</li>
       <li><b>Rating jump</b> since your game (+150 / +300), <b>closed account</b> for other reasons, and a <b>70%+ win rate</b> over 50+ games each add weight.</li>
-      <li><b>Starting point and account age come from data.</b> The score starts at the share of opponents that get closed for fair play in the <a href="#research">daily research sample</a> (lag-adjusted), and an opponent's account age at your game, plus the time control, moves it by weights measured in that sample. Both update every day. If the research data can't load, the old hand-set values are used (a 4% start and fixed age weights).</li>
-      <li>The other signals (accuracy, rating jump, closed account, win rate, engine check) still have hand-set weights, so read the score as a ranking for what to review, not a probability you can prove.</li>
+      <li><b>The score is fitted to data.</b> Every night the <a href="#research">research sample</a> fits a model on about 6,000 opponents: which ones Chess.com later closed for fair play, given their account age at your game, game type, accuracy above their rating norm, rating jump since the game and win rate. The score is that model's estimated chance the opponent gets caught, so it's a real probability, and most opponents sit near 1%. 10% means about 8 times the usual rate.</li>
+      <li>Two signals keep hand-set weights because the study can't measure them: the in-browser engine check and an account closed for other reasons. If the research data can't load, the older hand-set score is used.</li>
       <li><b>Engine check:</b> replays the games in Stockfish 10 in your browser. From move 9 on, it skips forced moves and positions already decided (over 5 pawns), then measures how often each side played the engine's top move or a top-3 move, and the average centipawn loss (how much worse each move was than the best, in hundredths of a pawn). Your own moves in the same games are the baseline. It also compares how evenly each side spent time per move (from the clock data in the game record): suspiciously even timing is a known red flag. "Typical" ranges are rough figures for blitz and rapid and shift with engine depth. A strong player can match the engine often without cheating, and a careful cheater may only use it a few times per game.</li>
-      <li><b>Report:</b> shown for active players with risk of 25% or more, or an engine check showing signs. It copies an evidence note (game links, engine figures, other signals) and opens their profile. There, click ⋯ → Report, choose Cheating, and paste the note.</li>
+      <li><b>Report:</b> shown for active players with risk of 10% or more, or an engine check showing signs. It copies an evidence note (game links, engine figures, other signals) and opens their profile. There, click ⋯ → Report, choose Cheating, and paste the note.</li>
       <li>Chess.com's own detection uses move-level data it doesn't publish. Report suspicions to Chess.com rather than accusing a player in public.</li>
     </ul>
   </details>
@@ -226,19 +226,22 @@ const expAcc=r=>Math.min(92,52+0.015*(r||1200));
 const DRAW=new Set(['agreed','repetition','stalemate','insufficient','50move','timevsinsufficient']);
 const outcome=res=>res==='win'?1:DRAW.has(res)?0.5:0;
 
-/* Prior and account-age weights come from the daily research sample when it has loaded (research.js). */
+/* Risk model from the daily research sample (research.js loads data/research/latest.json).
+   version 2: logistic regression fitted on account age, game type, accuracy, rating jump and win rate.
+   Engine check and "closed for other reasons" keep hand-set weights (the study can't measure them). */
 let MODEL=null;
 const logit=p=>Math.log(p/(1-p));
+const sg=v=>(v>0?'+':'')+v;
 function score(o,ind=false){
   const why=[];let pts=0;
-  const M=MODEL;
+  const M=MODEL,v2=M&&M.version>=2;
   const st=o.profile?.status||'';
   if(o.profile===null)why.push('Account no longer exists');
   if(st==='closed:fair_play_violations')return{risk:99,why:['Closed by Chess.com for fair-play violations'],confirmed:true};
   if(st.startsWith('closed')||o.profile===null){pts+=1.0;if(st)why.push('Account closed')}
   if(M&&o.ageAtGame!=null){
     const b=M.age.find(a=>o.ageAtGame<=a.max_days);
-    if(b){pts+=b.w;if(b.w>=0.4)why.push(`Account ${o.ageAtGame} days old at your game (${b.pct.toFixed(1)}% of such opponents get closed)`)}
+    if(b){pts+=b.w;if(b.w>=0.4)why.push(`Account ${o.ageAtGame} days old at your game`+(b.pct!=null?` (${b.pct.toFixed(1)}% of such opponents get closed)`:''))}
     const t=M.tc[o.tc];if(t)pts+=t;
   }else if(o.age!=null){
     if(o.age<30){pts+=1.5;why.push('Account under 30 days old')}
@@ -246,19 +249,25 @@ function score(o,ind=false){
     else if(o.age<365){pts+=0.4;why.push('Account under a year old')}
   }
   if(!ind&&o.accX!=null){
-    if(o.accX>15){pts+=2.0;why.push(`Accuracy ${o.accX.toFixed(0)} pts above rating norm`)}
-    else if(o.accX>8){pts+=1.2;why.push(`Accuracy ${o.accX.toFixed(0)} pts above rating norm`)}
-    else if(o.accX>4)pts+=0.5;
-    if(o.accN>=3&&o.accMeanX>6){pts+=0.8;why.push(`Consistently high accuracy over ${o.accN} games`)}
+    if(v2){const b=[...M.acc].reverse().find(a=>o.accX>a.min);
+      if(b){pts+=b.w;if(b.min>=8)why.push(`Accuracy ${o.accX.toFixed(0)} pts above rating norm`)}}
+    else{
+      if(o.accX>15){pts+=2.0;why.push(`Accuracy ${o.accX.toFixed(0)} pts above rating norm`)}
+      else if(o.accX>8){pts+=1.2;why.push(`Accuracy ${o.accX.toFixed(0)} pts above rating norm`)}
+      else if(o.accX>4)pts+=0.5;
+      if(o.accN>=3&&o.accMeanX>6){pts+=0.8;why.push(`Consistently high accuracy over ${o.accN} games`)}
+    }
   }
   if(o.now!=null&&o.then!=null){const d=o.now-o.then;
-    if(d>300){pts+=1.0;why.push(`Rating up ${d} since your game`)}else if(d>150){pts+=0.5;why.push(`Rating up ${d} since your game`)}}
-  if(o.wr!=null&&o.wrN>=50&&o.wr>0.7){pts+=0.8;why.push(`Wins ${(o.wr*100).toFixed(0)}% of ${o.tc} games`)}
-  if(!ind&&o.games>0&&o.oppPts===o.games){pts+=0.3}
+    if(v2){const b=[...M.jump].reverse().find(a=>d>a.min);if(b){pts+=b.w;why.push(`Rating up ${d} since your game`)}}
+    else if(d>300){pts+=1.0;why.push(`Rating up ${d} since your game`)}else if(d>150){pts+=0.5;why.push(`Rating up ${d} since your game`)}}
+  if(o.wr!=null&&o.wrN>=50&&o.wr>0.7){pts+=v2?M.wr70:0.8;why.push(`Wins ${(o.wr*100).toFixed(0)}% of ${o.tc} games`)}
+  if(!v2&&!ind&&o.games>0&&o.oppPts===o.games){pts+=0.3}
   if(ind){}else if(o.eng?.level==='high'){pts+=2.0;why.push('Engine check: strongly engine-like play')}
   else if(o.eng?.level==='moderate'){pts+=1.0;why.push('Engine check: some engine-like signs')}
-  const base=M?logit(Math.min(0.2,Math.max(0.002,M.prior_pct/100))):-3.2;
-  const risk=Math.round(Math.min(95,100/(1+Math.exp(-(base+pts)))));
+  const base=v2?M.intercept:M?logit(Math.min(0.2,Math.max(0.002,M.prior_pct/100))):-3.2;
+  const p=100/(1+Math.exp(-(base+pts)));
+  const risk=p<1?Math.round(p*10)/10:Math.round(Math.min(95,p));
   return{risk,why,confirmed:false};
 }
 
@@ -327,18 +336,18 @@ function enrich(o){
   Object.assign(o,score(o));
 }
 
-function color(r){return r>=50?'var(--hi)':r>=20?'var(--mid)':'var(--lo)'}
+function color(r){return r>=10?'var(--hi)':r>=4?'var(--mid)':'var(--lo)'}
 function fmtAge(d){if(d==null)return '—';if(d<60)return d+' days';if(d<730)return Math.round(d/30)+' months';return (d/365).toFixed(1)+' years'}
 
 function show(list){
   rows=list;
   $('top').hidden=$('res').hidden=false;
-  const conf=list.filter(o=>o.confirmed),high=list.filter(o=>!o.confirmed&&o.risk>=50);
+  const conf=list.filter(o=>o.confirmed),high=list.filter(o=>!o.confirmed&&o.risk>=10);
   const lost=conf.reduce((s,o)=>s+o.oppPts,0);
   const figs=[
     [list.length,'opponents analysed'],
     [conf.length,'closed for fair-play violations'],
-    [high.length,'high risk (≥ 50%), still active'],
+    [high.length,'high risk (≥ 10%), still active'],
     [lost%1?lost.toFixed(1):lost,'points you gave up to confirmed cheaters'],
   ];
   $('figs').innerHTML=figs.map(([v,l])=>`<div class="fig"><strong>${esc(v)}</strong><small>${esc(l)}</small></div>`).join('');
@@ -347,7 +356,7 @@ function show(list){
     const dark=(Math.floor(i/8)+i)%2===1,o=top[i];
     const bg=dark?'var(--dk)':'var(--lt)';
     if(!o)return `<div class="sq" style="background:${bg}"></div>`;
-    return `<a class="sq" style="background:${bg}" href="https://www.chess.com/member/${encodeURIComponent(o.name)}" title="${esc(o.name)}: ${o.risk}% risk"><b style="background:${color(o.risk)};opacity:${(0.35+o.risk/150).toFixed(2)}"></b><span>${o.risk}%</span></a>`;
+    return `<a class="sq" style="background:${bg}" href="https://www.chess.com/member/${encodeURIComponent(o.name)}" title="${esc(o.name)}: ${o.risk}% risk"><b style="background:${color(o.risk)};opacity:${Math.min(1,0.35+o.risk/20).toFixed(2)}"></b><span>${o.risk}%</span></a>`;
   }).join('');
   render();
   buildTS();
@@ -470,7 +479,7 @@ function render(){
       <td class="n">${acc}</td>
       <td class="why">${esc(o.why.join(' · ')||'No signals')}</td>
       <td>${o.eng?`<button class="ec" type="button" data-n="${esc(o.name)}">${esc(LEVEL[o.eng.level])}</button>`:o.list.some(g=>g.pgn)?`<button class="ec" type="button" data-n="${esc(o.name)}">Run</button>`:'—'}
-        ${!o.confirmed&&o.profile!==null&&!String(o.profile?.status).startsWith('closed')&&(o.risk>=25||o.eng?.level==='high'||o.eng?.level==='moderate')?`<button class="ec rp" type="button" data-n="${esc(o.name)}">Report</button>`:''}</td></tr>`}).join('');
+        ${!o.confirmed&&o.profile!==null&&!String(o.profile?.status).startsWith('closed')&&(o.risk>=10||o.eng?.level==='high'||o.eng?.level==='moderate')?`<button class="ec rp" type="button" data-n="${esc(o.name)}">Report</button>`:''}</td></tr>`}).join('');
 }
 
 /* ---------- Engine check ---------- */

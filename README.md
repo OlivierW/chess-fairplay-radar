@@ -16,13 +16,13 @@ The opponent analysis runs in the browser; no server, no data stored except a 24
 `.github/workflows/research.yml` runs `research/update.py` every day at 10:17 UTC (also runnable by hand from the Actions tab). It:
 
 1. pulls the last 8 weeks of games for the sampled players,
-2. re-checks every opponent's account status (about 60,000 profiles, roughly an hour),
+2. re-checks opponents' account status (about 60,000 profiles, each at least every two days), one request at a time as Chess.com asks,
 3. writes `data/research/latest.json` (all charts plus the risk-score model) and appends to `data/research/history.json`,
 4. commits those two files.
 
 Cached API answers live in the Actions cache (`research-state`), never in the repo. If the cache is lost, the next run rebuilds it.
 
-The Radar's risk score reads `model` from `latest.json`: the starting probability and the account-age and time-control weights come from that day's sample. Other weights stay hand-set.
+The Radar's risk score reads `model` from `latest.json`: a logistic regression refitted every night on ~6,000 opponents (account age, game type, accuracy, rating jump, win rate). The engine check and "closed for other reasons" keep hand-set weights.
 
 Run it locally: `pip install scipy && python research/update.py --state research-state`.
 

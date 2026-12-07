@@ -15,7 +15,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
 
@@ -34,7 +34,7 @@ jobs:
           restore-keys: research-state-
 
       - name: Run update
-        run: python research/update.py --state research-state --out data/research --budget-min 240
+        run: python research/update.py --state research-state --out data/research --budget-min 300
 
       - name: Save state
         if: always()
