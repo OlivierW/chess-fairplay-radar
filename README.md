@@ -1,5 +1,7 @@
 # Fair-Play Radar
 
+Live at https://chess-fairplay-radar.com (Cloudflare Pages, deployed from `main`).
+
 Estimates which of your Chess.com opponents may have cheated, using Chess.com's public API.
 
 - Risk score per opponent: fair-play closures, account age, accuracy vs. rating, rating jumps, win rate
