@@ -123,12 +123,20 @@ function build() {
   }
   $('rBody').innerHTML = html + '</div>';
   $('rTests').innerHTML = R.tests.map(t => `<tr><td>${esc(t.dimension)}</td><td class="n">${esc(t.p)}</td><td>${esc(t.verdict)}</td></tr>`).join('');
-  const m = R.model;
-  $('rModel').innerHTML = `<p class="sub">The Radar's risk score now starts from this study instead of a guess. Its starting point is the lag-adjusted daily rate, <b>${p2(m.prior_pct)}</b>, and each opponent's account age at your game moves it by the weight below. The weights are recalculated every day from the latest 8 weeks. The other signals (accuracy, rating jumps, win rate, engine check) keep their hand-set weights because this study doesn't measure them.</p>
-    <div class="scroll cmp"><table class="stack"><thead><tr><th>Account age at your game</th><th>Games in sample</th><th>Later closed</th><th>Weight (log-odds)</th><th>Effect on odds</th></tr></thead><tbody>
-    ${m.age.map(a => `<tr><td>${esc(a.label)}</td><td class="n">${nf(a.games)}</td><td class="n">${p2(a.pct)}</td><td class="n">${a.w > 0 ? '+' : ''}${a.w.toFixed(2)}</td><td class="n">×${Math.exp(a.w).toFixed(2)}</td></tr>`).join('')}
-    ${Object.entries(m.tc).map(([k, w]) => `<tr><td>Game type: ${esc(k)}</td><td class="n">—</td><td class="n">—</td><td class="n">${w > 0 ? '+' : ''}${w.toFixed(2)}</td><td class="n">×${Math.exp(w).toFixed(2)}</td></tr>`).join('')}
-    </tbody></table></div>`;
+  const m = R.model, ex = w => `×${Math.exp(w).toFixed(2)}`, wf = w => (w > 0 ? '+' : '') + w.toFixed(2);
+  const row = (l, w, a = '—', b = '—') => `<tr><td>${esc(l)}</td><td class="n">${a}</td><td class="n">${b}</td><td class="n">${wf(w)}</td><td class="n">${ex(w)}</td></tr>`;
+  const head = '<div class="scroll cmp"><table class="stack"><thead><tr><th>Signal</th><th>Games in sample</th><th>Later closed</th><th>Weight (log-odds)</th><th>Effect on odds</th></tr></thead><tbody>';
+  const ageRows = m.age.map(a => row('Account age at your game: ' + a.label, a.w, a.games != null ? nf(a.games) : '—', a.pct != null ? p2(a.pct) : '—')).join('');
+  const tcRows = Object.entries(m.tc).map(([k, w]) => row('Game type: ' + k, w)).join('');
+  if (m.version >= 2) {
+    $('rModel').innerHTML = `<p class="sub">Each night the Radar's risk score is refitted on this sample: ${nf(m.n)} opponents, ${nf(m.positives)} of them closed for fair play. It's a logistic regression, so signals that go together (a new account that also climbs fast) aren't counted twice. An opponent with a 3+ year account, playing blitz, with no other signals, scores <b>${p2(m.base_pct)}</b>. Each signal below multiplies those odds. How well the model separates closed from open accounts (AUC, where 0.5 is a coin flip and 1.0 perfect): <b>${m.auc ?? '—'}</b>. The engine check and "closed for other reasons" keep hand-set weights because this study can't measure them.</p>` +
+      head + ageRows + tcRows +
+      m.acc.map(a => row(`Accuracy more than ${a.min} pts above rating norm`, a.w)).join('') +
+      m.jump.map(a => row(`Rating up more than ${a.min} since your game`, a.w)).join('') +
+      row('Wins 70%+ of 50+ games', m.wr70) + '</tbody></table></div>';
+  } else {
+    $('rModel').innerHTML = `<p class="sub">The Radar's risk score starts from the lag-adjusted daily rate, <b>${p2(m.prior_pct)}</b>, and account age and game type move it by the weights below, recalculated every day.</p>` + head + ageRows + tcRows + '</tbody></table></div>';
+  }
 }
 
 /* ---------- drawing ---------- */

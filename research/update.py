@@ -21,7 +21,7 @@ ap.add_argument("--seeds-per-country", type=int, default=14)
 ap.add_argument("--budget-min", type=float, default=240, help="max minutes of API calls")
 ap.add_argument("--state", default=os.environ.get("STATE_DIR", "research-state"))
 ap.add_argument("--out", default="data/research")
-ap.add_argument("--threads", type=int, default=6)
+ap.add_argument("--threads", type=int, default=1, help="parallel requests; Chess.com allows unlimited serial requests, parallel ones may be refused")
 A = ap.parse_args()
 
 BASE = "https://api.chess.com/pub/"
@@ -152,13 +152,14 @@ def get_month(key):
         out.append({"id": g.get("url", ""), "seed": u, "end_time": g["end_time"],
                     "time_class": g.get("time_class"), "rated": g.get("rated"),
                     "opp": opp["username"].lower(), "opp_rating": opp.get("rating"),
-                    "seed_rating": me.get("rating"), "seed_result": me.get("result")})
-    months[key] = {"t": NOW, "g": out}
+                    "seed_rating": me.get("rating"), "seed_result": me.get("result"),
+                    "opp_acc": (g.get("accuracies") or {}).get("white" if opp is w else "black")})
+    months[key] = {"t": NOW, "g": out, "v": 2}
 
 
 # refetch a month until it has been fetched at least a day after it ended
 need = [f"{u}|{m}" for _, u in seeds for m in mlist
-        if f"{u}|{m}" not in months or months[f"{u}|{m}"]["t"] < month_end(m) + 86400]
+        if f"{u}|{m}" not in months or months[f"{u}|{m}"].get("v") != 2 or months[f"{u}|{m}"]["t"] < month_end(m) + 86400]
 pmap(get_month, need, "seed months")
 keep = {f"{u}|{m}" for _, u in seeds for m in mlist}
 months = {k: v for k, v in months.items() if k in keep}
@@ -191,7 +192,7 @@ def stale(u):
         return False                                   # a fair-play closure is final
     if s.startswith("closed") or p["s"] is None:
         return NOW - p["t"] > 7 * 86400
-    return NOW - p["t"] > 20 * 3600                    # open accounts: re-check daily
+    return NOW - p["t"] > 44 * 3600                    # open accounts: re-check every ~2 days
 
 
 need = sorted((u for u in opps if stale(u)), key=lambda u: prof.get(u, {}).get("t", 0))
@@ -250,6 +251,32 @@ pmap(get_player, need, "rating histories")
 cs = set(control)
 players = {u: v for u, v in players.items() if u in ban or u in cs}
 save("players", players)
+
+# ---------------------------------------------------------------- 6. current ratings + records (risk model)
+STATS_N = 6000            # random open opponents; every banned one is added
+stats = load("stats", {})          # user -> {"t", "tc": {time_class: [last_rating, wins, losses, draws]}}
+sample = load("sample", [])
+sample = [u for u in sample if u in cleanset]
+pool = [u for u in clean if u not in set(sample)]
+sample += random.Random(int(NOW // 86400) + 1).sample(pool, max(0, min(STATS_N - len(sample), len(pool))))
+save("sample", sample)
+
+
+def get_stats(u):
+    d = fetch(f"player/{q(u)}/stats") or {}
+    tc = {}
+    for k in ("bullet", "blitz", "rapid", "daily"):
+        x = d.get("chess_" + k) or {}
+        r = x.get("record") or {}
+        tc[k] = [(x.get("last") or {}).get("rating"), r.get("win", 0), r.get("loss", 0), r.get("draw", 0)]
+    stats[u] = {"t": NOW, "tc": tc}
+
+
+need = [u for u in ban if u not in stats] + [u for u in sample if u not in stats or NOW - stats[u]["t"] > 7 * 86400]
+pmap(get_stats, need, "opponent stats")
+ss = set(sample)
+stats = {u: v for u, v in stats.items() if u in ban or u in ss}
+save("stats", stats)
 
 # ================================================================ analysis
 G = [g for g in G if prof.get(g["opp"], {}).get("s")]
@@ -507,18 +534,101 @@ for u in ban:
         "Established account, gradual (occasional use)"] += 1
 OUT["behaviour"] = [{"label": k, "accounts": n, "pct": round(100 * n / max(1, sum(beh.values())), 1)} for k, n in beh.most_common()]
 
-# ---- risk-score model for the Radar: prior + likelihood ratios from this sample
+# ---- risk-score model for the Radar
+# One row per sampled opponent (all banned + a random sample of open ones), with the same
+# signals the Radar computes, fitted by L2-regularised logistic regression (weighted for the
+# sampling), so correlated signals (new account + rating jump) aren't counted twice.
+from scipy.optimize import minimize
+
 adj_mean = round(sum(r["banned_players"] / (r["detected_share"] / 100) for r in adjd) / max(1, sum(r["players"] for r in adjd)) * 100, 2) if adjd else op
-base_p = gb / max(1, len(G))
-M = 300  # shrink small groups toward the overall rate (worth M games of evidence)
-odds = lambda k, n: (k + M * base_p) / (n - k + M * (1 - base_p))
-base_odds = base_p / (1 - base_p) if 0 < base_p < 1 else 1
-clamp = lambda x: max(-1.5, min(2.5, x))
-age_w = [{"label": r["label"], "max_days": m, "w": round(clamp(math.log(odds(r["banned"], r["games"]) / base_odds)), 2), "pct": r["pct"], "games": r["games"]}
-         for r, (_, m) in zip(OUT["by_account_age"], [a for a in AGE if a[0] in {x["label"] for x in OUT["by_account_age"]}])]
-tc_w = {r["label"].lower(): round(clamp(math.log(odds(r["banned"], r["games"]) / base_odds)), 2) for r in OUT["by_time_class"] if r["games"] >= 300}
-MODEL = {"prior_pct": adj_mean, "age": age_w, "tc": tc_w,
-         "note": "Prior = lag-adjusted daily share of opponents later closed for fair play. Weights = log odds ratio vs. all games, shrunk toward the overall rate by 300 games of evidence and clamped to [-1.5, 2.5]."}
+exp_acc = lambda r: min(92, 52 + 0.015 * (r or 1200))
+byopp = collections.defaultdict(list)
+for g in G:
+    byopp[g["opp"]].append(g)
+AGE_REF, TC_REF = "3+ years", "blitz"
+FEATS = [f"age:{l}" for l in AGE_ORDER if l != AGE_REF] + ["tc:bullet", "tc:rapid", "tc:daily",
+         "acc:4", "acc:8", "acc:15", "jump:150", "jump:300", "wr70"]
+
+
+def features(u):
+    gs, p = byopp[u], prof[u]
+    tcs = collections.Counter(g["time_class"] for g in gs)
+    tc = tcs.most_common(1)[0][0]
+    last = max((g for g in gs if g["time_class"] == tc), key=lambda g: g["end_time"])
+    f = set()
+    if p["j"]:
+        a = (max(g["end_time"] for g in gs) - p["j"]) / 86400
+        lab = next(l for l, m in AGE if a <= m)
+        if lab != AGE_REF:
+            f.add("age:" + lab)
+    if tc != TC_REF and "tc:" + tc in FEATS:
+        f.add("tc:" + tc)
+    xs = [g["opp_acc"] - exp_acc(g["opp_rating"]) for g in gs if isinstance(g.get("opp_acc"), (int, float))]
+    if xs:
+        b = max(xs)
+        f |= {"acc:15"} if b > 15 else {"acc:8"} if b > 8 else {"acc:4"} if b > 4 else set()
+    s_ = stats.get(u, {}).get("tc", {}).get(tc)
+    if s_ and s_[0] and last["opp_rating"]:
+        d = s_[0] - last["opp_rating"]
+        f |= {"jump:300"} if d > 300 else {"jump:150"} if d > 150 else set()
+    if s_:
+        n = s_[1] + s_[2] + s_[3]
+        if n >= 50 and s_[1] / n > 0.7:
+            f.add("wr70")
+    return f
+
+
+rows_m = [u for u in opps if u in stats and byopp[u] and (u in ban or u in ss)]
+n_clean_all = sum(1 for u in opps if u not in ban)
+n_clean_s = sum(1 for u in rows_m if u not in ban)
+MODEL = None
+if n_clean_s > 200 and sum(u in ban for u in rows_m) > 50:
+    import numpy as np
+    X = np.array([[1.0] + [1.0 if k in features(u) else 0.0 for k in FEATS] for u in rows_m])
+    y = np.array([1.0 if u in ban else 0.0 for u in rows_m])
+    wgt = np.where(y == 1, 1.0, n_clean_all / n_clean_s)      # undo the sampling of open accounts
+    wgt = wgt * len(y) / wgt.sum()
+    LAM = 2.0
+
+    def nll(b):
+        z = X @ b
+        return float(np.sum(wgt * (np.logaddexp(0, z) - y * z)) + LAM * np.sum(b[1:] ** 2))
+
+    def grad(b):
+        pr = 1 / (1 + np.exp(-(X @ b)))
+        g_ = X.T @ (wgt * (pr - y))
+        g_[1:] += 2 * LAM * b[1:]
+        return g_
+
+    fit = minimize(nll, np.zeros(X.shape[1]), jac=grad, method="L-BFGS-B")
+    b = fit.x
+    # rescale the weighted sample back to the population, then to the lag-adjusted rate
+    lo = lambda p_: math.log(p_ / (1 - p_))
+    shift = lo(max(1e-4, adj_mean / 100)) - lo(max(1e-4, op / 100)) if op else 0
+    b0 = b[0] + shift
+    W = dict(zip(FEATS, (round(float(v), 2) for v in b[1:])))
+    pr = 1 / (1 + np.exp(-(X @ b)))
+    pos, neg = pr[y == 1], pr[y == 0]
+    auc = float(np.mean([(p_ > neg).mean() + 0.5 * (p_ == neg).mean() for p_ in pos])) if len(pos) and len(neg) else None
+    agerow = {r["label"]: r for r in OUT["by_account_age"]}
+    MODEL = {"version": 2, "intercept": round(float(b0), 3), "prior_pct": adj_mean,
+             "age": [{"label": l, "max_days": m, "w": 0.0 if l == AGE_REF else W.get("age:" + l, 0.0),
+                      "pct": agerow.get(l, {}).get("pct"), "games": agerow.get(l, {}).get("games")} for l, m in AGE],
+             "tc": {"bullet": W["tc:bullet"], "blitz": 0.0, "rapid": W["tc:rapid"], "daily": W["tc:daily"]},
+             "acc": [{"min": 4, "w": W["acc:4"]}, {"min": 8, "w": W["acc:8"]}, {"min": 15, "w": W["acc:15"]}],
+             "jump": [{"min": 150, "w": W["jump:150"]}, {"min": 300, "w": W["jump:300"]}],
+             "wr70": W["wr70"], "n": len(rows_m), "positives": int(y.sum()), "auc": round(auc, 3) if auc else None,
+             "base_pct": round(100 / (1 + math.exp(-b0)), 2),
+             "note": "Logistic regression on all banned opponents plus a random sample of open ones (weighted back to the population), L2 penalty 2. Intercept = an opponent with a 3+ year account, blitz, no signals, shifted to the lag-adjusted rate."}
+    log("model", json.dumps({k: MODEL[k] for k in ("intercept", "base_pct", "n", "positives", "auc")}), json.dumps(W))
+if MODEL is None:   # not enough data yet: v1 model (prior + account-age odds ratios)
+    base_p = gb / max(1, len(G)); M_ = 300
+    odds = lambda k, n: (k + M_ * base_p) / (n - k + M_ * (1 - base_p))
+    base_odds = base_p / (1 - base_p) if 0 < base_p < 1 else 1
+    clamp = lambda x: max(-1.5, min(2.5, x))
+    MODEL = {"prior_pct": adj_mean,
+             "age": [{"label": r["label"], "max_days": next(m for l, m in AGE if l == r["label"]), "w": round(clamp(math.log(odds(r["banned"], r["games"]) / base_odds)), 2), "pct": r["pct"], "games": r["games"]} for r in OUT["by_account_age"]],
+             "tc": {r["label"].lower(): round(clamp(math.log(odds(r["banned"], r["games"]) / base_odds)), 2) for r in OUT["by_time_class"] if r["games"] >= 300}}
 
 # ---- overview
 lag_med = round(st.median(old), 1) if old else None
