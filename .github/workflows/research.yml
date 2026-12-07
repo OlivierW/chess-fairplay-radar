@@ -1,0 +1,54 @@
+name: Daily research update
+
+on:
+  schedule:
+    - cron: "17 10 * * *"   # 10:17 UTC = 2:17 am Pacific, every day
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: research
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install scipy==1.14.1
+
+      # Cached Chess.com answers (games, opponent profiles). Never committed.
+      - name: Restore state
+        uses: actions/cache/restore@v4
+        with:
+          path: research-state
+          key: research-state-${{ github.run_id }}
+          restore-keys: research-state-
+
+      - name: Run update
+        run: python research/update.py --state research-state --out data/research --budget-min 240
+
+      - name: Save state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: research-state
+          key: research-state-${{ github.run_id }}
+
+      - name: Commit fresh data
+        run: |
+          git config user.name "fair-play-radar-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/research
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
+          git commit -m "Research data $(date -u +%F)"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
