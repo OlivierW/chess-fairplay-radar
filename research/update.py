@@ -619,7 +619,13 @@ if n_clean_s > 200 and sum(u in ban for u in rows_m) > 50:
              "wr70": W["wr70"], "n": len(rows_m),
              # One-off study (research/engine-study): the Radar's own Stockfish check run on 1,530 opponents'
              # games, fitted alongside the signals above. "Some signs" showed no effect; "engine-like" ~x2.7.
-             "engine": {"high": 0.98, "moderate": 0.0, "high_ci": [0.29, 1.91], "n": 1530, "study": "2026-12-07"}, "positives": int(y.sum()), "auc": round(auc, 3) if auc else None,
+             "engine": {"high": 0.98, "moderate": 0.0, "high_ci": [0.29, 1.91], "n": 1530, "study": "2026-12-07"},
+             # One-off study (research/cheat-study): engine check on each player's last 20 games (1,523 players).
+             # z = top-move match vs. rating norm. Weights are log-odds, centred so the average open player gets 0.
+             # catch = share of detectable cheaters Chess.com bans (study range 0.45-1.0); used to turn ban risk into cheat risk.
+             "deep": {"z": [1, 2, 3], "w": [-0.49, 0.52, 1.82, 4.19], "fit": [-0.6243, 0.1012, -0.0296, -0.113, 0.0291, -0.0149],
+                      "center": 0.055, "scale": 1.144, "games": 20, "depth": 12, "min_moves": 50, "catch": 0.7, "catch_range": [0.45, 1.0],
+                      "n": 1523, "study": "2026-12-07"}, "positives": int(y.sum()), "auc": round(auc, 3) if auc else None,
              "base_pct": round(100 / (1 + math.exp(-b0)), 2),
              "note": "Logistic regression on all banned opponents plus a random sample of open ones (weighted back to the population), case-control logistic regression (L2 penalty 0.5), intercept corrected for sampling. Intercept = an opponent with a 3+ year account, blitz, no signals, shifted to the lag-adjusted rate."}
     log("model", json.dumps({k: MODEL[k] for k in ("intercept", "base_pct", "n", "positives", "auc")}), json.dumps(W))
