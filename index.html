@@ -179,7 +179,7 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
   <p class="sub" id="eloS"></p>
   <div class="chart" id="eloF"><svg id="eloSvg" role="img" aria-label="Running total of rating points won or lost against confirmed, likely and possible cheaters"></svg></div>
   <div class="key"><span><i style="background:var(--hi);height:3px;border-radius:0;vertical-align:3px"></i>Confirmed cheaters only</span><span><i style="background:var(--mid);height:3px;border-radius:0;vertical-align:3px"></i>Best estimate: every game weighted by the chance the opponent cheated</span><span><i style="background:var(--mid);opacity:.5;height:3px;border-radius:0;vertical-align:3px"></i>Confirmed + every "likely" opponent counted in full</span><span><i style="background:var(--mid);opacity:.18;border-radius:2px"></i>Plausible range</span></div>
-  <div class="scroll cmp"><table class="stack"><thead><tr><th>Opponent type</th><th>Games</th><th>You won</th><th>Net rating</th><th>Avg chance they cheated</th><th>Expected cost of cheating</th></tr></thead><tbody id="eloTb"></tbody></table></div>
+  <div class="scroll cmp"><table class="stack"><thead><tr><th>Opponent type</th><th>Games</th><th>You won</th><th>Net rating</th><th>Cheat chance (avg)</th><th>Expected cost</th></tr></thead><tbody id="eloTb"></tbody></table></div>
   <p class="sub" style="font-size:13px;margin-top:10px"><b>How to read it:</b> many cheaters are never banned, so the confirmed line alone misses part of the picture. But a risk score is a probability: most opponents at 5% or even 20% are honest, so counting all of them as cheaters would overstate the cost. The best estimate weights every game by the chance that opponent cheated (a game lost to someone at 5% counts as 5% of the loss; a confirmed cheater counts in full), so every signal counts without an arbitrary cut-off. The dashed line counts every "likely" opponent (the "Count as suspected" setting above) in full, as if all of them cheated.</p>
   <p class="sub" style="font-size:13px;margin-top:6px">To avoid circular results, opponents are judged only on evidence from outside your games with them: account closures, account age, later rating jumps, overall win rate and the deep check of their own recent games. Their accuracy and result against you don't count here. Rating refunds Chess.com gives after closing a cheater aren't separated out, so the confirmed line may understate what you got back.</p>
 </div>
@@ -551,7 +551,7 @@ function buildElo(){
 }
 function drawElo(){
   const s=$('eloSvg'),W=s.clientWidth,H=s.clientHeight;if(!W||!elo){s.innerHTML='';return}
-  const P=elo.line,n=P.length,L=48,R=W<520?44:96,T=14,B=26,iw=W-L-R,ih=H-T-B;
+  const P=elo.line,n=P.length,L=W<520?40:48,R=W<520?74:96,T=14,B=26,iw=W-L-R,ih=H-T-B;
   const vals=P.flatMap(p=>[p.floor,p.exp,p.ceil]).concat(0);
   let lo=Math.min(...vals),hi=Math.max(...vals);const pad=Math.max(8,(hi-lo)*.1);lo-=pad;hi+=pad;
   const step=hi-lo>200?50:hi-lo>80?20:10;lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
@@ -566,9 +566,9 @@ function drawElo(){
   g+=`<polyline points="${pts('exp').join(' ')}" fill="none" stroke="var(--mid)" stroke-width="3"/>`;
   P.forEach((p,i)=>{if(p.c==='conf'||p.c==='likely'){const k=p.c==='conf'?'floor':'ceil';
     g+=`<circle cx="${x(i)}" cy="${y(p[k])}" r="3.5" fill="${p.c==='conf'?'var(--hi)':'var(--mid)'}"><title>${esc(p.opp)}: ${p.d>0?'+':''}${p.d} (${p.c==='conf'?'confirmed':'likely, '+Math.round(100*p.p)+'% chance'})</title></circle>`}});
-  const ends=[['floor','var(--hi)','confirmed'],['exp','var(--mid)','best est.'],['ceil','var(--mid)','+ likely']].map(([k,c,nm])=>({c,nm,v:Math.round(P[n-1][k]),yy:y(P[n-1][k])})).sort((a,b)=>a.yy-b.yy);
+  const ends=(W<520?[['floor','var(--hi)','conf.'],['exp','var(--mid)','best'],['ceil','var(--mid)','+likely']]:[['floor','var(--hi)','confirmed'],['exp','var(--mid)','best est.'],['ceil','var(--mid)','+ likely']]).map(([k,c,nm])=>({c,nm,v:Math.round(P[n-1][k]),yy:y(P[n-1][k])})).sort((a,b)=>a.yy-b.yy);
   for(let i=1;i<ends.length;i++)if(ends[i].yy-ends[i-1].yy<14)ends[i].yy=ends[i-1].yy+14;
-  for(const e of ends)g+=`<text x="${L+iw+6}" y="${e.yy+4}" style="fill:${e.c};font-weight:700">${e.v>0?'+':''}${e.v}${W<520?'':' '+e.nm}</text>`;
+  for(const e of ends)g+=`<text x="${L+iw+6}" y="${e.yy+4}" style="fill:${e.c};font-weight:700">${e.v>0?'+':''}${e.v} ${e.nm}</text>`;
   const ticks=W<520?3:6;
   for(let t=0;t<ticks;t++){const i=Math.round(t*(n-1)/Math.max(1,ticks-1));g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${esc(dlabel(dkey(new Date(P[i].end*1000))))}</text>`}
   s.innerHTML=g;
