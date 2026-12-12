@@ -31,6 +31,18 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 button{cursor:pointer;font-weight:600}
 .go{background:var(--dk);border-color:var(--dk);color:#fff;padding:0 22px}
 .go:disabled{opacity:.6;cursor:wait}
+/* Busy buttons: a progress fill inside the button (determinate with --p, else a sweeping bar) */
+button{position:relative;overflow:hidden;isolation:isolate}
+button.busy,button.busy:disabled{opacity:1;cursor:progress}
+button.busy::before{content:"";position:absolute;top:0;bottom:0;left:-40%;width:40%;z-index:-1;background:currentColor;opacity:.3;animation:bzy 1.1s linear infinite}
+button.busy.det::before{animation:none;left:0;width:calc(var(--p,0)*100%);transition:width .3s ease}
+button.busy::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:currentColor;opacity:.55;transform-origin:left;transform:scaleX(var(--p,1));transition:transform .3s ease}
+button.busy:not(.det)::after{opacity:.25}
+button.busy:not(.go)::before{background:var(--dk);opacity:.32}
+button.busy:not(.go)::after{background:var(--dk);opacity:.9}
+button.busy:not(.go):not(.det)::after{opacity:.35}
+@keyframes bzy{to{left:100%}}
+@media (prefers-reduced-motion:reduce){button.busy:not(.det)::before{animation:none;left:0;width:100%;opacity:.15}}
 .prog{height:6px;background:var(--line);border-radius:3px;margin-top:16px;overflow:hidden}
 .prog i{display:block;height:100%;width:0;background:var(--dk);transition:width .3s}
 #msg{font-size:14px;color:var(--mute);margin-top:6px;min-height:1.4em}
@@ -327,7 +339,7 @@ async function analyze(e){
   e.preventDefault();
   const me=$('u').value.trim().toLowerCase(),months=+$('m').value,tc=$('tc').value;
   if(!me)return;
-  $('go').disabled=true;$('pb').style.width='0';msg('Loading your game archive…');
+  $('go').disabled=true;$('pb').style.width='0';setBusy($('go'),.02,'Analyzing… 0%');msg('Loading your game archive…');
   try{
     const arch=await getJSON(API+encodeURIComponent(me)+'/games/archives');
     if(!arch){msg('No Chess.com player with that username.');return}
@@ -335,7 +347,7 @@ async function analyze(e){
     const cutoff=Date.now()/1000-months*30*DAY;
     const opp=new Map();myGames=[];
     for(const [i,u] of urls.entries()){
-      msg(`Reading games: month ${i+1} of ${urls.length}`);
+      msg(`Reading games: month ${i+1} of ${urls.length}`);setBusy($('go'),.1*i/urls.length,'Analyzing… '+pct(.1*i/urls.length));
       const d=await getJSON(u);
       for(const g of d?.games||[]){
         if(g.rules!=='chess'||g.end_time<cutoff||(tc&&g.time_class!==tc))continue;
@@ -362,7 +374,7 @@ async function analyze(e){
         try{o.stats=await getJSON(base+'/stats',{cache:true})}catch(e){}
       }
       enrich(o);
-    },n=>{$('pb').style.width=(10+90*n/list.length)+'%';msg(`Checked ${n} of ${list.length} opponents`)});
+    },n=>{$('pb').style.width=(10+90*n/list.length)+'%';setBusy($('go'),.1+.9*n/list.length,'Analyzing… '+pct(.1+.9*n/list.length));msg(`Checked ${n} of ${list.length} opponents`)});
     msg(`Done: ${list.length} opponents from ${list.reduce((s,o)=>s+o.games,0)} games.`);
     show(list);
     deepTop(10);
@@ -370,7 +382,7 @@ async function analyze(e){
     msg(err.message==='network'
       ?'Your browser could not reach Chess.com. Open this file directly in Chrome, Safari or Firefox (not inside a preview pane) and try again.'
       :'Stopped: '+err.message+'. Wait a minute and try again.');
-  }finally{$('go').disabled=false}
+  }finally{clearBusy($('go'));$('go').disabled=false}
 }
 
 function enrich(o){
@@ -535,6 +547,7 @@ function render(){
       <td>${o.confirmed||o.profile===null?'—':`<button class="ec dp" type="button" data-n="${esc(o.name)}"${o.deep?` title="${esc(o.deep.n+' of their moves in '+o.deep.games+' games; top-move match '+o.deep.t1.toFixed(0)+'%')}"`:''}>${o.deep?esc(DLEVEL(o.deep.z)+(o.deep.z!=null?' · z '+o.deep.z.toFixed(1):'')):'Run'}</button>`}</td>
       <td>${o.eng?`<button class="ec" type="button" data-n="${esc(o.name)}">${esc(LEVEL[o.eng.level])}</button>`:o.list.some(g=>g.pgn)?`<button class="ec" type="button" data-n="${esc(o.name)}">Run</button>`:'—'}
         ${!o.confirmed&&o.profile!==null&&!String(o.profile?.status).startsWith('closed')&&(o.risk>=10||o.eng?.level==='high'||o.deep?.z>2)?`<button class="ec rp" type="button" data-n="${esc(o.name)}">Report</button>`:''}</td></tr>`}).join('');
+  applyRowBusy();
 }
 
 /* ---------- Engine check ---------- */
@@ -616,22 +629,27 @@ async function deepCheck(o,onProg){
   deepPut(o,o.deep);
 }
 async function deepOne(o,tag=''){
-  const S=$('dpS');S.textContent=`Deep check${tag}: ${o.name}, loading their games…`;
-  try{await deepCheck(o,(gi,ng,i,n)=>S.textContent=`Deep check${tag}: ${o.name}, game ${gi+1} of ${ng}, move ${Math.ceil((i+1)/2)}`)}
-  catch(e){S.textContent=`Deep check failed for ${o.name}: ${e.message}.`;return}
+  const S=$('dpS');S.textContent=`Deep check${tag}: ${o.name}, loading their games…`;setRow('dp',o.name,null,'Loading…');
+  try{await deepCheck(o,(gi,ng,i,n)=>{const p=(gi+(i+1)/n)/ng;S.textContent=`Deep check${tag}: ${o.name}, game ${gi+1} of ${ng}, move ${Math.ceil((i+1)/2)}`;
+      setRow('dp',o.name,p,pct(p));if(deepRunning&&!deepStop)setBusy($('dpB'),(deepIdx+p)/deepN,`Stop deep checks (${deepIdx+1} of ${deepN})`)})}
+  catch(e){S.textContent=`Deep check failed for ${o.name}: ${e.message}.`;setRow('dp',o.name,0,null);return}
+  setRow('dp',o.name,0,null);
   o.deepZ=o.deep.z;Object.assign(o,score(o));
   S.textContent=`Deep check${tag}: ${o.name}: ${DLEVEL(o.deep.z).toLowerCase()} (${o.deep.n} moves in ${o.deep.games} games). Cheat risk now ${o.risk}%.`;
   show(rows);
 }
-let deepRunning=false,deepStop=false;
+let deepRunning=false,deepStop=false,deepIdx=0,deepN=1;
 async function deepTop(k){
   if(deepRunning)return;
   if(!canDeep()){proNote();return}
   const todo=rows.filter(o=>!o.confirmed&&o.profile&&!String(o.profile.status).startsWith('closed')&&!o.deep).sort((a,b)=>b.risk-a.risk).slice(0,k);
   if(!todo.length){$('dpS').textContent='Your riskiest active opponents already have a deep check (results are kept for 7 days).';return}
-  deepRunning=true;deepStop=false;$('dpB').textContent='Stop deep checks';
-  try{for(const [i,o] of todo.entries()){if(deepStop)break;await withEngine(()=>deepOne(o,` ${i+1} of ${todo.length}`))}}
-  finally{deepRunning=false;$('dpB').textContent='Deep-check top 10';if(deepStop)$('dpS').textContent+=' Stopped.'}
+  deepRunning=true;deepStop=false;deepN=todo.length;
+  for(const o of todo)setRow('dp',o.name,null,'Queued');
+  setBusy($('dpB'),.02,`Stop deep checks (1 of ${deepN})`);
+  try{for(const [i,o] of todo.entries()){if(deepStop)break;deepIdx=i;await withEngine(()=>deepOne(o,` ${i+1} of ${todo.length}`))}}
+  finally{deepRunning=false;for(const o of todo)if(rowBusy.get('dp:'+o.name)?.label==='Queued')setRow('dp',o.name,0,null);
+    clearBusy($('dpB'));$('dpB').textContent='Deep-check top 10';if(deepStop)$('dpS').textContent+=' Stopped.'}
 }
 async function checkGame(g,depth,onPly){
   const moves=parsePGN(g.pgn),ch=new Chess();
@@ -687,12 +705,12 @@ async function runCheck0(name){
   const depth=+$('dep').value,games=o.list.filter(g=>g.pgn).slice(0,+$('ng').value);
   $('engT').textContent='Engine check: '+o.name;$('engOut').innerHTML='';$('epb').style.width='0';
   try{
-    $('engS').textContent='Loading Stockfish (about 1 MB, first time only)…';
+    $('engS').textContent='Loading Stockfish (about 1 MB, first time only)…';setRow('ec',o.name,null,'Loading…');
     await engine.init();
     let T=blank(),M=blank();const per=[];
     for(const [gi,g] of games.entries()){
       const r=await checkGame(g,depth,(i,n)=>{
-        $('epb').style.width=(100*(gi+(i+1)/n)/games.length)+'%';
+        $('epb').style.width=(100*(gi+(i+1)/n)/games.length)+'%';setRow('ec',o.name,(gi+(i+1)/n)/games.length,pct((gi+(i+1)/n)/games.length));
         $('engS').textContent=`Game ${gi+1} of ${games.length}: move ${Math.ceil((i+1)/2)} of ${Math.ceil(n/2)} at depth ${depth}`;
       });
       T=merge(T,r.them);M=merge(M,r.me);per.push({g,th:sum(r.them),me:sum(r.me)});
@@ -705,7 +723,7 @@ async function runCheck0(name){
     $('engOut').innerHTML=report(o,th,me,rating,accs('acc'),accs('myAcc'),per);
     show(rows);
   }catch(err){$('engS').textContent='Engine check failed: '+err.message+'. Open the file directly in a desktop browser and try again.'}
-  finally{busy=false}
+  finally{busy=false;setRow('ec',o.name,0,null)}
 }
 
 function report(o,th,me,rating,accT,accM,per){
@@ -746,10 +764,32 @@ async function reportPlayer(btn){
   setTimeout(()=>btn.textContent='Report',2500);
 }
 $('tb').addEventListener('click',e=>{const b=e.target.closest('.ec');if(!b)return;
-  if(b.classList.contains('rp'))reportPlayer(b);else if(b.classList.contains('dp')){if(!canDeep()){proNote();return}const o=rows.find(x=>x.name===b.dataset.n);if(o)withEngine(()=>deepOne(o))}else runCheck(b.dataset.n)});
-$('dpB').addEventListener('click',()=>deepRunning?(deepStop=true,$('dpB').textContent='Stopping…'):deepTop(10));
+  if(b.classList.contains('rp'))reportPlayer(b);else if(b.classList.contains('dp')){if(!canDeep()){proNote();return}const o=rows.find(x=>x.name===b.dataset.n);if(o&&!rowBusy.has('dp:'+o.name)){setRow('dp',o.name,null,'Queued');withEngine(()=>deepOne(o))}}else if(!rowBusy.has('ec:'+b.dataset.n)){const n=b.dataset.n;setRow('ec',n,null,'Queued');runCheck(n).finally(()=>{if(rowBusy.has('ec:'+n))setRow('ec',n,0,null)})}});
+$('dpB').addEventListener('click',()=>deepRunning?(deepStop=true,setBusy($('dpB'),null,'Stopping…')):deepTop(10));
 
 function msg(t){$('msg').textContent=t}
+
+/* ---------- Button progress ---------- */
+function setBusy(b,p,label){
+  if(!b)return;
+  if(b.dataset.lbl===undefined)b.dataset.lbl=b.textContent;
+  b.classList.add('busy');b.setAttribute('aria-busy','true');
+  if(p==null){b.classList.remove('det');b.style.removeProperty('--p')}
+  else{b.classList.add('det');b.style.setProperty('--p',Math.max(.03,Math.min(1,p)).toFixed(3))}
+  if(label!=null)b.textContent=label;
+}
+function clearBusy(b){
+  if(!b)return;
+  b.classList.remove('busy','det');b.removeAttribute('aria-busy');b.style.removeProperty('--p');
+  if(b.dataset.lbl!==undefined){b.textContent=b.dataset.lbl;delete b.dataset.lbl}
+}
+async function withBusy(b,fn){b.disabled=true;setBusy(b);try{return await fn()}finally{clearBusy(b);b.disabled=false}}
+const pct=p=>Math.round(Math.max(0,Math.min(1,p))*100)+'%';
+// Table rows are redrawn often, so row-button progress lives here and is re-applied after each redraw.
+const rowBusy=new Map();   // 'dp:name' (deep check) or 'ec:name' (engine check) -> {p,label}
+const rowBtn=(k,name)=>$('tb').querySelector(k==='dp'?`.dp[data-n="${CSS.escape(name)}"]`:`.ec:not(.dp):not(.rp)[data-n="${CSS.escape(name)}"]`);
+function setRow(k,name,p,label){if(label===null){rowBusy.delete(k+':'+name);clearBusy(rowBtn(k,name));return}rowBusy.set(k+':'+name,{p,label});setBusy(rowBtn(k,name),p,label)}
+function applyRowBusy(){for(const [key,v] of rowBusy){const i=key.indexOf(':');setBusy(rowBtn(key.slice(0,i),key.slice(i+1)),v.p,v.label)}}
 
 /* ---------- Account and Pro ---------- */
 let ME=null;
@@ -773,24 +813,24 @@ function renderAcct(){
   for(const k in m){const [a,b]=k.split('=');if(q.get(a)===b){$('acMsg').textContent=m[k];history.replaceState(null,'',location.pathname+location.hash)}}
   if(q.get('pro')==='thanks')setTimeout(loadMe,4000);
 }
-$('acF').addEventListener('submit',async e=>{e.preventDefault();$('acB').disabled=true;
+$('acF').addEventListener('submit',e=>{e.preventDefault();withBusy($('acB'),async()=>{
   const d=await api('/api/login',{email:$('acE').value.trim(),website:$('acW').value});
-  $('acMsg').textContent=d.ok?'Check your email for a sign-in link (it expires in 20 minutes).':(d.error||'Something went wrong.');$('acB').disabled=false});
-$('acUp').addEventListener('click',async()=>{const d=await api('/api/checkout',{});if(d.url)location.href=d.url;else $('acMsg').textContent=d.error||'Could not start checkout.'});
-$('acBill').addEventListener('click',async()=>{const d=await api('/api/portal',{});if(d.url)location.href=d.url;else $('acMsg').textContent=d.error||'Could not open billing.'});
-$('acOut').addEventListener('click',async()=>{await api('/api/logout',{});$('acMsg').textContent='Signed out.';loadMe()});
+  $('acMsg').textContent=d.ok?'Check your email for a sign-in link (it expires in 20 minutes).':(d.error||'Something went wrong.')})});
+$('acUp').addEventListener('click',()=>withBusy($('acUp'),async()=>{const d=await api('/api/checkout',{});if(d.url){setBusy($('acUp'),null,'Opening Stripe…');location.href=d.url;await new Promise(r=>setTimeout(r,8000))}else $('acMsg').textContent=d.error||'Could not start checkout.'}));
+$('acBill').addEventListener('click',()=>withBusy($('acBill'),async()=>{const d=await api('/api/portal',{});if(d.url){location.href=d.url;await new Promise(r=>setTimeout(r,8000))}else $('acMsg').textContent=d.error||'Could not open billing.'}));
+$('acOut').addEventListener('click',()=>withBusy($('acOut'),async()=>{await api('/api/logout',{});$('acMsg').textContent='Signed out.';await loadMe()}));
 loadMe();
 
 async function alertsPost(remove){
   const email=$('alE').value.trim();if(!email){$('alMsg').textContent='Enter your email first.';return}
-  $('alB').disabled=true;
+  $('alB').disabled=true;setBusy($('alB'));
   try{
     const r=await fetch('/api/waitlist',{method:'POST',headers:{'content-type':'application/json'},
       body:JSON.stringify({email,username:$('alU').value.trim(),website:$('alW').value,remove,source:location.hash.startsWith('#research')?'research':'radar'})});
     const d=await r.json().catch(()=>({}));
     $('alMsg').textContent=d.ok?(remove?'Removed. We no longer have your email.':'You\'re on the list. Thank you!'):(d.error||'Something went wrong. Try again later.');
   }catch(e){$('alMsg').textContent='Could not reach the server. Try again later.'}
-  finally{$('alB').disabled=false}
+  finally{clearBusy($('alB'));$('alB').disabled=false}
 }
 $('alF').addEventListener('submit',e=>{e.preventDefault();alertsPost(false)});
 $('alR').addEventListener('click',e=>{e.preventDefault();alertsPost(true)});
