@@ -5,7 +5,8 @@ Live at https://chess-fairplay-radar.com (Cloudflare Pages, deployed from `main`
 Estimates which of your Chess.com opponents may have cheated, using Chess.com's public API.
 
 - Risk score per opponent: fair-play closures, account age, accuracy vs. rating, rating jumps, win rate
-- Engine check: replays games in Stockfish (in your browser) and compares the opponent's engine match and centipawn loss with yours
+- Deep check: replays an opponent's own last 20 games in Stockfish (in your browser) and compares their top-move match with the norm for their rating; runs on your 10 riskiest opponents automatically
+- Engine check: replays your games with an opponent in Stockfish and compares their engine match and centipawn loss with yours
 - Report helper: copies an evidence note and opens the player's profile
 - **Research tab** (`#research`): how common caught cheating is, rebuilt every day from a fixed sample of 420 players in 30 countries
 
@@ -22,7 +23,7 @@ The opponent analysis runs in the browser; no server, no data stored except a 24
 
 Cached API answers live in the Actions cache (`research-state`), never in the repo. If the cache is lost, the next run rebuilds it.
 
-The Radar's risk score reads `model` from `latest.json`: a logistic regression refitted every night on ~6,000 opponents (account age, game type, accuracy, rating jump, win rate). The engine check and "closed for other reasons" keep hand-set weights.
+The Radar's risk score reads `model` from `latest.json`: a logistic regression refitted every night on ~6,000 opponents (account age, game type, accuracy, rating jump, win rate). The deep check and engine check use weights from one-off studies (`research/cheat-study`, `research/engine-study`). The model predicts a ban; the cheat risk shown divides it by Chess.com's estimated catch rate (70%, study range 45–100%).
 
 Run it locally: `pip install scipy && python research/update.py --state research-state`.
 

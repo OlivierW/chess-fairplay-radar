@@ -1,0 +1,37 @@
+name: Cheat study (one-off)
+on:
+  push:
+    branches: [cheat-study]
+    paths: [research/cheat-study/opponents.json, .github/workflows/cheat-study.yml]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  shard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    defaults:
+      run:
+        working-directory: research/cheat-study
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm i --no-save stockfish@10.0.2 chess.js@0.10.3
+      - name: Fetch games (one request at a time)
+        run: node fetch.js ${{ matrix.shard }} 20
+      - name: Engine check (4 processes)
+        run: |
+          N=$(nproc); echo "cores: $N"
+          for k in $(seq 0 $((N-1))); do node analyze.js games_${{ matrix.shard }}.json $k $N 12 & done
+          wait
+      - uses: actions/upload-artifact@v4
+        with:
+          name: res-${{ matrix.shard }}
+          path: research/cheat-study/res_*.jsonl

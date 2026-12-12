@@ -148,10 +148,12 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
     <label>Show<select id="flt"><option value="0">All opponents</option><option value="5">Risk ≥ 5%</option><option value="10">Risk ≥ 10%</option><option value="25">Risk ≥ 25%</option><option value="50">Risk ≥ 50%</option><option value="99">Confirmed closures</option></select></label>
     <label>Engine depth<select id="dep"><option value="10">10 (fast)</option><option value="12" selected>12</option><option value="14">14 (slow)</option></select></label>
     <label>Games per check<select id="ng"><option>1</option><option selected>3</option><option>5</option></select></label>
+    <button id="dpB" type="button">Deep-check top 10</button>
     <button id="cp" type="button">Copy as CSV</button>
   </div>
+  <p class="sub" id="dpS" style="margin:8px 0 0"></p>
   <div class="scroll"><table class="stack" id="tb"><thead><tr>
-    <th data-k="risk">Risk</th><th data-k="name">Opponent</th><th data-k="games">Games</th><th data-k="score">Their score</th><th data-k="rating">Rating then → now</th><th data-k="age">Account age</th><th data-k="accX">Accuracy vs. expected</th><th>Why</th><th>Engine check</th>
+    <th data-k="risk">Cheat risk</th><th data-k="name">Opponent</th><th data-k="games">Games</th><th data-k="score">Their score</th><th data-k="rating">Rating then → now</th><th data-k="age">Account age</th><th data-k="accX">Accuracy vs. expected</th><th>Why</th><th data-k="deepZ">Deep check (20 games)</th><th>Engine check (games vs. you)</th>
   </tr></thead><tbody></tbody></table></div>
   <details>
     <summary>How the score works, and its limits</summary>
@@ -159,10 +161,11 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
       <li><b>Confirmed:</b> if Chess.com has closed the account for fair-play violations, risk is shown as 99%. That's the only hard evidence.</li>
       <li><b>Accuracy vs. expected:</b> uses the game-review accuracy Chess.com stores on a game (it only exists for reviewed games). Expected accuracy is a rough curve from their rating (about 64% at 800, 76% at 1600, 88% at 2400). One great game means little; a pattern does.</li>
       <li><b>Rating jump</b> since your game (+150 / +300), <b>closed account</b> for other reasons, and a <b>70%+ win rate</b> over 50+ games each add weight.</li>
-      <li><b>The score is fitted to data.</b> Every night the <a href="#research">research sample</a> fits a model on about 6,000 opponents: which ones Chess.com later closed for fair play, given their account age at your game, game type, accuracy above their rating norm, rating jump since the game and win rate. The score is that model's estimated chance the opponent gets caught, so it's a real probability, and most opponents sit near 1%. 10% means about 8 times the usual rate.</li>
+      <li><b>The score is fitted to data.</b> Every night the <a href="#research">research sample</a> fits a model on about 6,000 opponents: which ones Chess.com later closed for fair play, given their account age at your game, game type, accuracy above their rating norm, rating jump since the game and win rate. That gives the chance the opponent gets banned. A <a href="#s-missed">separate study</a> found Chess.com bans most cheaters whose games show it (about 45–100%), so the cheat risk shown is the ban chance divided by 70%. Most opponents sit near 1%.</li>
+      <li><b>Deep check (20 games):</b> replays the opponent's own last 20 rated games in their usual game type in Stockfish (depth 12, in your browser) and compares how often they play the top move with what's normal for their rating. It runs automatically on your 10 riskiest active opponents after each analysis, one at a time (1–3 minutes each, so the top 10 can take 15–30 minutes; you can keep browsing or stop it), and on any row with "Run". Results are kept in your browser for 7 days. It's the strongest signal here: normal play lowers the risk (×0.6), and "very high" (z above 3) multiplies the odds by about 66. When a deep check exists, the quick engine check below no longer counts.</li>
       <li>The engine check was calibrated in a separate study. We ran this same check on the games of 1,530 opponents. A "strongly engine-like" verdict multiplies the odds by about 2.7. "Some signs" made no measurable difference, so it no longer moves the score. With only 1–3 games, most low-rated opponents get "too few moves". Only "closed for other reasons" keeps a hand-set weight. If the research data can't load, the older hand-set score is used.</li>
       <li><b>Engine check:</b> replays the games in Stockfish 10 in your browser. From move 9 on, it skips forced moves and positions already decided (over 5 pawns), then measures how often each side played the engine's top move or a top-3 move, and the average centipawn loss (how much worse each move was than the best, in hundredths of a pawn). Your own moves in the same games are the baseline. It also compares how evenly each side spent time per move (from the clock data in the game record): suspiciously even timing is a known red flag. "Typical" ranges are rough figures for blitz and rapid and shift with engine depth. A strong player can match the engine often without cheating, and a careful cheater may only use it a few times per game.</li>
-      <li><b>Report:</b> shown for active players with risk of 10% or more, or a strongly engine-like engine check. It copies an evidence note (game links, engine figures, other signals) and opens their profile. There, click ⋯ → Report, choose Cheating, and paste the note.</li>
+      <li><b>Report:</b> shown for active players with risk of 10% or more, a "high" deep check, or a strongly engine-like engine check. It copies an evidence note (game links, engine figures, other signals) and opens their profile. There, click ⋯ → Report, choose Cheating, and paste the note.</li>
       <li>Chess.com's own detection uses move-level data it doesn't publish. Report suspicions to Chess.com rather than accusing a player in public.</li>
     </ul>
   </details>
@@ -174,7 +177,7 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
   <h1>How many Chess.com players cheat?</h1>
   <p class="sub" id="rTake">Loading the latest numbers…</p>
   <p class="upd" id="rUpd"></p>
-  <nav class="toc"><a href="#s-time">Over time</a><a href="#s-when">When</a><a href="#s-who">Who</a><a href="#s-where">Where</a><a href="#s-impact">Impact</a><a href="#s-type">Type</a><a href="#s-model">Your risk score</a><a href="#s-tests">Tests</a></nav>
+  <nav class="toc"><a href="#s-time">Over time</a><a href="#s-when">When</a><a href="#s-who">Who</a><a href="#s-where">Where</a><a href="#s-impact">Impact</a><a href="#s-type">Type</a><a href="#s-model">Your risk score</a><a href="#s-tests">Tests</a><a href="#s-missed">Missed cheaters</a></nav>
   <div class="figs" id="rKpis"></div>
   <div id="rBody"></div>
   <h2 id="s-model" class="rsec">7 · How this feeds your risk score</h2>
@@ -182,6 +185,16 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
   <h2 id="s-tests" class="rsec">8 · Which differences are real?</h2>
   <p class="sub">A p-value below 0.05 means a difference is unlikely to be chance. About 15 tests run here, so values near 0.05 are weak.</p>
   <div class="scroll cmp"><table class="stack"><thead><tr><th>Dimension</th><th>p-value</th><th>Verdict</th></tr></thead><tbody id="rTests"></tbody></table></div>
+  <h2 id="s-missed" class="rsec">9 · How many cheaters does Chess.com miss?</h2>
+  <p class="sub">A one-off study (December 7, 2026). We ran our engine check on the last 20 games of 1,523 players from this sample: 564 later banned, 959 never banned, across all account ages. For each player we measured how often they played Stockfish's top move, compared with what's normal for their rating and game type (learned from accounts 3+ years old), as a z-score.</p>
+  <div class="figs"><div class="fig"><strong>27%</strong><small>of banned players play clearly engine-like (z &gt; 2)</small></div><div class="fig"><strong>2.7%</strong><small>of never-banned players do, close to what chance alone gives</small></div><div class="fig"><strong>×10</strong><small>how much more likely engine-like play is among banned players</small></div><div class="fig"><strong>45–100%</strong><small>Chess.com's estimated catch rate for cheating 20 games can expose</small></div></div>
+  <ul class="sub">
+    <li><b>Few detectable cheaters go unbanned.</b> Among about 60,000 never-banned opponents, at most about 240 are more engine-like than chance would produce, and possibly none. New accounts show no hidden excess either.</li>
+    <li><b>So "chance they cheated" is close to "chance of a ban".</b> The Radar divides the ban probability by a 70% catch rate, the middle of the study's range.</li>
+    <li><b>Twenty games beat one.</b> The Radar's <b>Deep check</b> runs this same test on an opponent's last 20 games. It moves the odds by ×0.6 (normal play) up to ×66 (z &gt; 3).</li>
+    <li><b>Blind spot.</b> Light cheating, such as using an engine for a few moves per game, barely changes the top-move rate. Neither this study nor Chess.com's public data can measure it.</li>
+  </ul>
+  <p class="sub">Code and data: <a href="https://github.com/OlivierW/chess-fairplay-radar/tree/main/research/cheat-study">research/cheat-study</a>.</p>
   <details>
     <summary>Method, scale and limits</summary>
     <ul>
@@ -280,11 +293,14 @@ function score(o,ind=false){
     else if(d>300){pts+=1.0;why.push(`Rating up ${d} since your game`)}else if(d>150){pts+=0.5;why.push(`Rating up ${d} since your game`)}}
   if(o.wr!=null&&o.wrN>=50&&o.wr>0.7){pts+=v2?M.wr70:0.8;why.push(`Wins ${(o.wr*100).toFixed(0)}% of ${o.tc} games`)}
   if(!v2&&!ind&&o.games>0&&o.oppPts===o.games){pts+=0.3}
-  const E=v2&&M.engine?M.engine:{high:2.0,moderate:1.0};
-  if(ind){}else if(o.eng?.level==='high'){pts+=E.high;why.push('Engine check: strongly engine-like play')}
+  const E=v2&&M.engine?M.engine:{high:2.0,moderate:1.0},D=(M&&M.deep)||DEEP0;
+  if(!ind&&o.deep&&o.deep.z!=null){const k=D.z.filter(t=>o.deep.z>t).length;pts+=D.w[k];
+    if(k)why.push(`Deep check: top-move match ${o.deep.t1.toFixed(0)}% over ${o.deep.games} games, ${DLEVEL(o.deep.z).toLowerCase()} for ${o.deep.rating} (z ${o.deep.z.toFixed(1)})`)}
+  if(ind||(o.deep&&o.deep.z!=null)){}else if(o.eng?.level==='high'){pts+=E.high;why.push('Engine check: strongly engine-like play')}
   else if(o.eng?.level==='moderate'){pts+=E.moderate;why.push('Engine check: some engine-like signs (weak evidence on its own)')}
   const base=v2?M.intercept:M?logit(Math.min(0.2,Math.max(0.002,M.prior_pct/100))):-3.2;
-  const p=100/(1+Math.exp(-(base+pts)));
+  // Model gives the chance Chess.com bans them; dividing by its catch rate (cheat study) gives the chance they cheated.
+  const p=100/(1+Math.exp(-(base+pts)))/(v2?D.catch:1);
   const risk=p<1?Math.round(p*10)/10:Math.round(Math.min(95,p));
   return{risk,why,confirmed:false};
 }
@@ -331,6 +347,7 @@ async function analyze(e){
     },n=>{$('pb').style.width=(10+90*n/list.length)+'%';msg(`Checked ${n} of ${list.length} opponents`)});
     msg(`Done: ${list.length} opponents from ${list.reduce((s,o)=>s+o.games,0)} games.`);
     show(list);
+    deepTop(10);
   }catch(err){
     msg(err.message==='network'
       ?'Your browser could not reach Chess.com. Open this file directly in Chrome, Safari or Firefox (not inside a preview pane) and try again.'
@@ -351,6 +368,7 @@ function enrich(o){
   o.accN=acc.length;
   if(acc.length){const best=acc.reduce((a,b)=>b.x>a.x?b:a);o.accX=best.x;o.accBest=best;o.accMeanX=acc.reduce((s,g)=>s+g.x,0)/acc.length}
   else{o.accX=null}
+  const dc=deepGet(o);if(dc)o.deep=dc;o.deepZ=o.deep?.z??null;
   Object.assign(o,score(o));
 }
 
@@ -484,7 +502,7 @@ function render(){
   const r=rows.filter(o=>o.name.toLowerCase().includes(q)&&(min===99?o.confirmed:o.risk>=min))
     .sort((a,b)=>{const x=a[sortK],y=b[sortK];return (typeof x==='string'?x.localeCompare(y):(x??-1e9)-(y??-1e9))*sortDir});
   const tb=$('tb').tBodies[0];
-  if(!r.length){tb.innerHTML='<tr><td colspan="9" class="empty">No opponents match.</td></tr>';return}
+  if(!r.length){tb.innerHTML='<tr><td colspan="10" class="empty">No opponents match.</td></tr>';return}
   tb.innerHTML=r.map(o=>{
     const acc=o.accX==null?'—':`<a href="${esc(o.accBest.url)}" target="_blank" rel="noopener">${o.accBest.acc.toFixed(1)}% (${o.accX>=0?'+':''}${o.accX.toFixed(1)})</a>`;
     return `<tr>
@@ -496,8 +514,9 @@ function render(){
       <td class="n">${fmtAge(o.age)}</td>
       <td class="n">${acc}</td>
       <td class="why">${esc(o.why.join(' · ')||'No signals')}</td>
+      <td>${o.confirmed||o.profile===null?'—':`<button class="ec dp" type="button" data-n="${esc(o.name)}"${o.deep?` title="${esc(o.deep.n+' of their moves in '+o.deep.games+' games; top-move match '+o.deep.t1.toFixed(0)+'%')}"`:''}>${o.deep?esc(DLEVEL(o.deep.z)+(o.deep.z!=null?' · z '+o.deep.z.toFixed(1):'')):'Run'}</button>`}</td>
       <td>${o.eng?`<button class="ec" type="button" data-n="${esc(o.name)}">${esc(LEVEL[o.eng.level])}</button>`:o.list.some(g=>g.pgn)?`<button class="ec" type="button" data-n="${esc(o.name)}">Run</button>`:'—'}
-        ${!o.confirmed&&o.profile!==null&&!String(o.profile?.status).startsWith('closed')&&(o.risk>=10||o.eng?.level==='high')?`<button class="ec rp" type="button" data-n="${esc(o.name)}">Report</button>`:''}</td></tr>`}).join('');
+        ${!o.confirmed&&o.profile!==null&&!String(o.profile?.status).startsWith('closed')&&(o.risk>=10||o.eng?.level==='high'||o.deep?.z>2)?`<button class="ec rp" type="button" data-n="${esc(o.name)}">Report</button>`:''}</td></tr>`}).join('');
 }
 
 /* ---------- Engine check ---------- */
@@ -544,6 +563,57 @@ function parsePGN(pgn){
 }
 
 const blank=()=>({n:0,t1:0,t3:0,cpl:0,times:[]});
+
+/* ---------- Deep check: engine check on an opponent's own last 20 games (calibrated in research/cheat-study) ---------- */
+const DEEP0={z:[1,2,3],w:[-0.49,0.52,1.82,4.19],fit:[-0.6243,0.1012,-0.0296,-0.113,0.0291,-0.0149],center:0.055,scale:1.144,games:20,depth:12,min_moves:50,catch:0.7};
+const DLEVEL=z=>z==null?'Too few moves':z>3?'Very high':z>2?'High':z>1?'Slightly high':'Normal';
+let engQ=Promise.resolve();
+const withEngine=fn=>{const p=engQ.then(fn,fn);engQ=p.catch(()=>{});return p};
+const deepKey=o=>'fpr:deep:'+o.name.toLowerCase()+':'+o.tc;
+function deepGet(o){try{const c=JSON.parse(localStorage.getItem(deepKey(o)));if(c&&Date.now()-c.at<7*DAY*1000)return c}catch(e){}return null}
+function deepPut(o,d){try{localStorage.setItem(deepKey(o),JSON.stringify({...d,at:Date.now()}))}catch(e){}}
+async function deepFetch(o,N){
+  const me=o.name.toLowerCase(),a=await getJSON(API+encodeURIComponent(me)+'/games/archives'),out=[];
+  for(const u of (a?.archives||[]).slice(-6).reverse()){
+    const m=await getJSON(u);
+    for(const g of (m?.games||[]).filter(g=>g.rated&&g.rules==='chess'&&g.time_class===o.tc&&g.pgn).reverse()){
+      const side=g.white.username.toLowerCase()===me?'white':'black';
+      out.push({pgn:g.pgn,side,tcStr:g.time_control,rating:g[side].rating,only:true});
+      if(out.length>=N)return out;
+    }
+  }
+  return out;
+}
+function deepZ(D,n,t1,rating,tc){
+  const r=(rating-1000)/500,f=D.fit,x=f[0]+f[1]*r+f[2]*r*r+(tc==='bullet'?f[3]:0)+(tc==='rapid'?f[4]:0)+(tc==='daily'?f[5]:0),p=1/(1+Math.exp(-x));
+  return ((t1/n-p)/Math.sqrt(p*(1-p)/n)-D.center)/D.scale;
+}
+async function deepCheck(o,onProg){
+  const D=(MODEL&&MODEL.deep)||DEEP0,games=await deepFetch(o,D.games);
+  if(!games.length){o.deep={games:0,n:0,t1:0,z:null};return}
+  await engine.init();let T=blank();
+  for(const [gi,g] of games.entries()){const r=await checkGame(g,D.depth,(i,n)=>onProg(gi,games.length,i,n));T=merge(T,r.them)}
+  const rating=Math.round(games.reduce((s,g)=>s+g.rating,0)/games.length);
+  o.deep={games:games.length,n:T.n,t1:T.n?100*T.t1/T.n:0,acpl:T.n?T.cpl/T.n:null,rating,z:T.n>=D.min_moves?deepZ(D,T.n,T.t1,rating,o.tc):null};
+  deepPut(o,o.deep);
+}
+async function deepOne(o,tag=''){
+  const S=$('dpS');S.textContent=`Deep check${tag}: ${o.name}, loading their games…`;
+  try{await deepCheck(o,(gi,ng,i,n)=>S.textContent=`Deep check${tag}: ${o.name}, game ${gi+1} of ${ng}, move ${Math.ceil((i+1)/2)}`)}
+  catch(e){S.textContent=`Deep check failed for ${o.name}: ${e.message}.`;return}
+  o.deepZ=o.deep.z;Object.assign(o,score(o));
+  S.textContent=`Deep check${tag}: ${o.name}: ${DLEVEL(o.deep.z).toLowerCase()} (${o.deep.n} moves in ${o.deep.games} games). Cheat risk now ${o.risk}%.`;
+  show(rows);
+}
+let deepRunning=false,deepStop=false;
+async function deepTop(k){
+  if(deepRunning)return;
+  const todo=rows.filter(o=>!o.confirmed&&o.profile&&!String(o.profile.status).startsWith('closed')&&!o.deep).sort((a,b)=>b.risk-a.risk).slice(0,k);
+  if(!todo.length){$('dpS').textContent='Your riskiest active opponents already have a deep check (results are kept for 7 days).';return}
+  deepRunning=true;deepStop=false;$('dpB').textContent='Stop deep checks';
+  try{for(const [i,o] of todo.entries()){if(deepStop)break;await withEngine(()=>deepOne(o,` ${i+1} of ${todo.length}`))}}
+  finally{deepRunning=false;$('dpB').textContent='Deep-check top 10';if(deepStop)$('dpS').textContent+=' Stopped.'}
+}
 async function checkGame(g,depth,onPly){
   const moves=parsePGN(g.pgn),ch=new Chess();
   const daily=!/^\d+(\+\d+)?$/.test(g.tcStr||'');
@@ -558,6 +628,7 @@ async function checkGame(g,depth,onPly){
     onPly(i,moves.length);
     if(i<16||legal<2)continue;
     const who=(color==='w'?'white':'black')===g.side?'them':'me';
+    if(g.only&&who==='me')continue;
     const pv=await engine.analyse(fen,depth);
     if(!pv.length||Math.abs(pv[0].cp)>500)continue;
     let rank=pv.findIndex(x=>x.move===uci),played=rank>=0?pv[rank].cp:(await engine.analyse(fen,depth,uci))[0]?.cp;
@@ -588,7 +659,8 @@ function verdict(th,me,rating){
   return{level,signs};
 }
 
-async function runCheck(name){
+const runCheck=name=>withEngine(()=>runCheck0(name));
+async function runCheck0(name){
   if(busy)return;
   const o=rows.find(x=>x.name===name);if(!o)return;
   if(typeof Chess==='undefined'){$('eng').hidden=false;$('engS').textContent='The chess library did not load. Check your internet connection and reload.';return}
@@ -640,7 +712,8 @@ function reportText(o){
   const e=o.eng;
   if(e&&e.th.n){t+=` Stockfish depth ${e.depth}, ${e.th.n} non-trivial moves: top-move match ${e.th.t1.toFixed(0)}% (mine ${e.me.t1!=null?e.me.t1.toFixed(0):'n/a'}%), avg centipawn loss ${e.th.acpl.toFixed(0)} (mine ${e.me.acpl!=null?e.me.acpl.toFixed(0):'n/a'}).`;
     if(e.th.cv!=null)t+=` Time-per-move variation ${e.th.cv.toFixed(2)}.`}
-  const other=o.why.filter(w=>!w.startsWith('Engine check'));
+  if(o.deep&&o.deep.z!=null)t+=` Their last ${o.deep.games} ${o.tc} games (Stockfish depth 12, ${o.deep.n} non-trivial moves): top-move match ${o.deep.t1.toFixed(0)}%, ${o.deep.z.toFixed(1)} standard deviations above normal for rating ${o.deep.rating}.`;
+  const other=o.why.filter(w=>!w.startsWith('Engine check')&&!w.startsWith('Deep check'));
   if(other.length)t+=' Also: '+other.join('; ')+'.';
   return t;
 }
@@ -653,7 +726,9 @@ async function reportPlayer(btn){
   if(!ok){$('eng').hidden=false;$('engT').textContent='Report note for '+o.name;$('engS').textContent=reportText(o);$('engOut').innerHTML=''}
   setTimeout(()=>btn.textContent='Report',2500);
 }
-$('tb').addEventListener('click',e=>{const b=e.target.closest('.ec');if(!b)return;b.classList.contains('rp')?reportPlayer(b):runCheck(b.dataset.n)});
+$('tb').addEventListener('click',e=>{const b=e.target.closest('.ec');if(!b)return;
+  if(b.classList.contains('rp'))reportPlayer(b);else if(b.classList.contains('dp')){const o=rows.find(x=>x.name===b.dataset.n);if(o)withEngine(()=>deepOne(o))}else runCheck(b.dataset.n)});
+$('dpB').addEventListener('click',()=>deepRunning?(deepStop=true,$('dpB').textContent='Stopping…'):deepTop(10));
 
 function msg(t){$('msg').textContent=t}
 
