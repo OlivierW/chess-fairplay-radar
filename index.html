@@ -12,12 +12,12 @@
 /* VOICE: clinical, honest analyst — evidence, not accusations
    IDEA: a chessboard that doubles as a heat map of your opponents
    PICTURE: 8x8 board, each square one opponent, tinted by risk
-   COLOUR and TYPE: Chess.com board greens, one red accent; Archivo 800/400
+   COLOUR and TYPE: own slate and sand board (not Chess.com's palette), one red accent; Archivo 800/400
    LAYOUT: controls, then board + key figures, then ranked evidence table */
 :root{color-scheme:light dark;
 --bg:light-dark(#f6f6ee,#14180f);--card:light-dark(#fff,#1d2316);--ink:light-dark(#1d2116,#eef0e4);
 --mute:light-dark(#5b6450,#a7b097);--line:light-dark(#dfe2d2,#2e3624);
---dk:#769656;--lt:#eeeed2;--hi:#d6453d;--mid:#e8a33d;--lo:#6f9a4a}
+--dk:#4f6d7a;--lt:#e9e3d3;--hi:#d6453d;--mid:#e8a33d;--lo:#6f9a4a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
@@ -84,6 +84,7 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
 .rtip{position:fixed;z-index:9;pointer-events:none;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 6px 20px -8px #0006;border-radius:6px;padding:4px 8px;font-size:13px;max-width:min(90vw,420px)}
 .alerts{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:760px}
 .alerts h2{font-size:22px}.alerts form{margin-top:12px}.alerts input[type=email]{min-width:min(100%,260px)}
+.fine{font-size:13px;color:var(--mute);margin:10px 0 0;max-width:68ch}
 .alerts .fine{font-size:13px;color:var(--mute);margin:10px 0 0}.alerts .hp{position:absolute;left:-9999px}
 #alMsg{font-size:14px;margin-top:8px;min-height:1.4em}
 @media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.board{margin:auto}}
@@ -100,6 +101,7 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
 <div class="band">
   <h1>Which of your opponents probably cheated?</h1>
   <p class="sub">Scores every opponent from your recent Chess.com games using public data: account closures for fair-play violations, account age, accuracy far above their rating, and sudden rating jumps. It's a risk score, not proof.</p>
+  <p class="fine">Fair-Play Radar is an independent project. It is not affiliated with, endorsed by or sponsored by Chess.com.</p>
   <form id="f">
     <label>Chess.com username<input id="u" value="Eski_de_Cali" autocomplete="off" required></label>
     <label>Period<select id="m"><option value="1">Last month</option><option value="3" selected>Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option></select></label>
@@ -159,7 +161,7 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
     <summary>How the score works, and its limits</summary>
     <ul>
       <li><b>Confirmed:</b> if Chess.com has closed the account for fair-play violations, risk is shown as 99%. That's the only hard evidence.</li>
-      <li><b>Accuracy vs. expected:</b> uses the game-review accuracy Chess.com stores on a game (it only exists for reviewed games). Expected accuracy is a rough curve from their rating (about 64% at 800, 76% at 1600, 88% at 2400). One great game means little; a pattern does.</li>
+      <li><b>Accuracy vs. expected:</b> uses the accuracy figure Chess.com's public data includes for some games (only games someone has had analysed). Expected accuracy is a rough curve from their rating (about 64% at 800, 76% at 1600, 88% at 2400). One great game means little; a pattern does.</li>
       <li><b>Rating jump</b> since your game (+150 / +300), <b>closed account</b> for other reasons, and a <b>70%+ win rate</b> over 50+ games each add weight.</li>
       <li><b>The score is fitted to data.</b> Every night the <a href="#research">research sample</a> fits a model on about 6,000 opponents: which ones Chess.com later closed for fair play, given their account age at your game, game type, accuracy above their rating norm, rating jump since the game and win rate. That gives the chance the opponent gets banned. A <a href="#s-missed">separate study</a> found Chess.com bans most cheaters whose games show it (about 45–100%), so the cheat risk shown is the ban chance divided by 70%. Most opponents sit near 1%.</li>
       <li><b>Deep check (20 games):</b> replays the opponent's own last 20 rated games in their usual game type in Stockfish (depth 12, in your browser) and compares how often they play the top move with what's normal for their rating. It runs automatically on your 10 riskiest active opponents after each analysis, one at a time (1–3 minutes each, so the top 10 can take 15–30 minutes; you can keep browsing or stop it), and on any row with "Run". Results are kept in your browser for 7 days. It's the strongest signal here: normal play lowers the risk (×0.6), and "very high" (z above 3) multiplies the odds by about 66. When a deep check exists, the quick engine check below no longer counts.</li>
@@ -221,6 +223,8 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
   <div id="alMsg" role="status"></div>
   <p class="fine">We only use your email to tell you about alerts. We never share it. <a href="#" id="alR">Remove my email</a></p>
 </section></div>
+
+<footer class="band" style="padding-top:0"><p class="fine">Fair-Play Radar is not affiliated with, endorsed by or sponsored by Chess.com. "Chess.com" is a trademark of its owner. Game data comes from Chess.com's public API. Scores are estimates, not proof: report concerns to Chess.com rather than accusing players in public.</p></footer>
 
 <script>
 {

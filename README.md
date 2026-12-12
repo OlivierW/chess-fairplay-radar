@@ -28,3 +28,5 @@ The Radar's risk score reads `model` from `latest.json`: a logistic regression r
 Run it locally: `pip install scipy && python research/update.py --state research-state`.
 
 Scores are heuristics, not proof. Report suspicions to Chess.com rather than accusing players publicly.
+
+Fair-Play Radar is an independent project, not affiliated with, endorsed by or sponsored by Chess.com. It uses Chess.com's public API (PubAPI) under their published terms.
