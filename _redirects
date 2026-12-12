@@ -1,0 +1,3 @@
+# The research view lives on its own URL, served by the same page.
+/research/  /research  301
+/research   /  200

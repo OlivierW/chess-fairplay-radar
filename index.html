@@ -3,9 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fair-Play Radar</title>
+<title>Fair-Play Radar · Check your Chess.com opponents for cheating</title>
+<meta name="description" content="Enter your Chess.com username to see which opponents were banned for cheating or look suspicious, and how they moved your rating. Free. Not affiliated with Chess.com.">
 <link rel="canonical" href="https://chess-fairplay-radar.com/">
-<script>if(location.hostname==="olivierw.github.io")location.replace("https://chess-fairplay-radar.com/"+location.hash)</script>
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#4f6d7a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fair-Play Radar">
+<meta property="og:title" content="Fair-Play Radar · Which of your Chess.com opponents probably cheated?">
+<meta property="og:description" content="Free check of your recent opponents: fair-play bans, suspicious accounts, engine-like play, and what cheaters cost your rating. Not affiliated with Chess.com.">
+<meta property="og:url" content="https://chess-fairplay-radar.com/">
+<meta property="og:image" content="https://chess-fairplay-radar.com/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Fair-Play Radar: a chessboard heat map of your opponents' cheating risk">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fair-Play Radar · Which of your Chess.com opponents probably cheated?">
+<meta name="twitter:description" content="Free check of your recent opponents: fair-play bans, suspicious accounts, engine-like play, and what cheaters cost your rating.">
+<meta name="twitter:image" content="https://chess-fairplay-radar.com/og.png">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+ {"@type":"Organization","@id":"https://chess-fairplay-radar.com/#org","name":"O.T.W. Industries LLC","url":"https://chess-fairplay-radar.com/"},
+ {"@type":"WebSite","@id":"https://chess-fairplay-radar.com/#site","name":"Fair-Play Radar","url":"https://chess-fairplay-radar.com/","inLanguage":"en","publisher":{"@id":"https://chess-fairplay-radar.com/#org"}},
+ {"@type":"WebApplication","name":"Fair-Play Radar","url":"https://chess-fairplay-radar.com/","applicationCategory":"GameApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,
+  "description":"Checks the opponents from your recent Chess.com games for fair-play bans and signs of cheating, estimates how cheaters moved your rating, and helps you report them. Not affiliated with Chess.com.",
+  "offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@id":"https://chess-fairplay-radar.com/#org"}},
+ {"@type":"Dataset","name":"How many Chess.com players cheat? Daily fair-play research sample","url":"https://chess-fairplay-radar.com/research",
+  "description":"Aggregate statistics, updated daily, on how often Chess.com opponents are later closed for fair-play violations: about 60,000 opponents of roughly 400 sampled players in 30 countries, by time of day, account age, rating, country and game type. Contains no individual usernames.",
+  "isAccessibleForFree":true,"creator":{"@id":"https://chess-fairplay-radar.com/#org"},
+  "distribution":[{"@type":"DataDownload","encodingFormat":"application/json","contentUrl":"https://chess-fairplay-radar.com/data/research/latest.json"}]}
+]}
+</script>
+<script>if(location.hostname==="olivierw.github.io")location.replace("https://chess-fairplay-radar.com/"+(location.hash.startsWith("#research")?"research":location.hash))</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -109,7 +142,7 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav class="tabs" aria-label="Sections"><a href="#" data-v="analyze">Your opponents</a><a href="#research" data-v="research">Research: how common is cheating?</a></nav>
+<nav class="tabs" aria-label="Sections"><a href="/" data-v="analyze">Your opponents</a><a href="/research" data-v="research">Research: how common is cheating?</a></nav>
 <main id="v-analyze">
 <div class="band">
   <h1>Which of your opponents probably cheated?</h1>
@@ -177,7 +210,7 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
       <li><b>Confirmed:</b> if Chess.com has closed the account for fair-play violations, risk is shown as 99%. That's the only hard evidence.</li>
       <li><b>Accuracy vs. expected:</b> uses the accuracy figure Chess.com's public data includes for some games (only games someone has had analysed). Expected accuracy is a rough curve from their rating (about 64% at 800, 76% at 1600, 88% at 2400). One great game means little; a pattern does.</li>
       <li><b>Rating jump</b> since your game (+150 / +300), <b>closed account</b> for other reasons, and a <b>70%+ win rate</b> over 50+ games each add weight.</li>
-      <li><b>The score is fitted to data.</b> Every night the <a href="#research">research sample</a> fits a model on about 6,000 opponents: which ones Chess.com later closed for fair play, given their account age at your game, game type, accuracy above their rating norm, rating jump since the game and win rate. That gives the chance the opponent gets banned. A <a href="#s-missed">separate study</a> found Chess.com bans most cheaters whose games show it (about 45–100%), so the cheat risk shown is the ban chance divided by 70%. Most opponents sit near 1%.</li>
+      <li><b>The score is fitted to data.</b> Every night the <a href="/research">research sample</a> fits a model on about 6,000 opponents: which ones Chess.com later closed for fair play, given their account age at your game, game type, accuracy above their rating norm, rating jump since the game and win rate. That gives the chance the opponent gets banned. A <a href="/research#s-missed">separate study</a> found Chess.com bans most cheaters whose games show it (about 45–100%), so the cheat risk shown is the ban chance divided by 70%. Most opponents sit near 1%.</li>
       <li><b>Deep check (20 games):</b> replays the opponent's own last 20 rated games in their usual game type in Stockfish (depth 12, in your browser) and compares how often they play the top move with what's normal for their rating. It runs automatically on your 10 riskiest active opponents after each analysis, one at a time (1–3 minutes each, so the top 10 can take 15–30 minutes; you can keep browsing or stop it), and on any row with "Run". Results are kept in your browser for 7 days. It's the strongest signal here: normal play lowers the risk (×0.6), and "very high" (z above 3) multiplies the odds by about 66. When a deep check exists, the quick engine check below no longer counts.</li>
       <li>The engine check was calibrated in a separate study. We ran this same check on the games of 1,530 opponents. A "strongly engine-like" verdict multiplies the odds by about 2.7. "Some signs" made no measurable difference, so it no longer moves the score. With only 1–3 games, most low-rated opponents get "too few moves". Only "closed for other reasons" keeps a hand-set weight. If the research data can't load, the older hand-set score is used.</li>
       <li><b>Engine check:</b> replays the games in Stockfish 10 in your browser. From move 9 on, it skips forced moves and positions already decided (over 5 pawns), then measures how often each side played the engine's top move or a top-3 move, and the average centipawn loss (how much worse each move was than the best, in hundredths of a pawn). Your own moves in the same games are the baseline. It also compares how evenly each side spent time per move (from the clock data in the game record): suspiciously even timing is a known red flag. "Typical" ranges are rough figures for blitz and rapid and shift with engine depth. A strong player can match the engine often without cheating, and a careful cheater may only use it a few times per game.</li>
@@ -841,7 +874,7 @@ async function alertsPost(remove){
   $('alB').disabled=true;setBusy($('alB'));
   try{
     const r=await fetch('/api/waitlist',{method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({email,username:$('alU').value.trim(),website:$('alW').value,remove,source:location.hash.startsWith('#research')?'research':'radar'})});
+      body:JSON.stringify({email,username:$('alU').value.trim(),website:$('alW').value,remove,source:isResearch()?'research':'radar'})});
     const d=await r.json().catch(()=>({}));
     $('alMsg').textContent=d.ok?(remove?'Removed. We no longer have your email.':'You\'re on the list. Thank you!'):(d.error||'Something went wrong. Try again later.');
   }catch(e){$('alMsg').textContent='Could not reach the server. Try again later.'}
@@ -849,14 +882,38 @@ async function alertsPost(remove){
 }
 $('alF').addEventListener('submit',e=>{e.preventDefault();alertsPost(false)});
 $('alR').addEventListener('click',e=>{e.preventDefault();alertsPost(true)});
+// Two views on real URLs: / (your opponents) and /research (served by the same page via _redirects).
+const VIEWS={
+  analyze:{path:'/',title:'Fair-Play Radar · Check your Chess.com opponents for cheating',
+    desc:'Enter your Chess.com username to see which opponents were banned for cheating or look suspicious, and how they moved your rating. Free. Not affiliated with Chess.com.'},
+  research:{path:'/research',title:'How many Chess.com players cheat? Daily research · Fair-Play Radar',
+    desc:'Updated daily from about 60,000 opponents of 400 players in 30 countries: how often you meet cheaters, when, at what rating, and how many Chess.com misses.'}};
+const isResearch=()=>location.pathname.replace(/\/$/,'')==='/research'||/^#(research|s-)/.test(location.hash)&&location.pathname==='/';
+function setMeta(v){
+  const V=VIEWS[v],url='https://chess-fairplay-radar.com'+V.path;
+  document.title=V.title;
+  const set=(sel,attr,val)=>{const e=document.querySelector(sel);if(e)e.setAttribute(attr,val)};
+  set('meta[name=description]','content',V.desc);set('link[rel=canonical]','href',url);
+  set('meta[property="og:url"]','content',url);set('meta[property="og:title"]','content',V.title);set('meta[property="og:description"]','content',V.desc);
+  set('meta[name="twitter:title"]','content',V.title);set('meta[name="twitter:description"]','content',V.desc);
+}
 function route(){
-  const r=location.hash.startsWith('#research')||/^#s-/.test(location.hash);
+  // old links like /#research or /#s-missed move to /research
+  if(location.pathname==='/'&&/^#(research|s-)/.test(location.hash))history.replaceState(null,'','/research'+(location.hash.startsWith('#s-')?location.hash:''));
+  const r=isResearch();
   $('v-analyze').hidden=r;$('v-research').hidden=!r;
   for(const a of document.querySelectorAll('.tabs a'))a.toggleAttribute('aria-current',(a.dataset.v==='research')===r);
-  if(r){document.title='Research · Fair-Play Radar';const go=()=>window.fprOpenResearch?window.fprOpenResearch():setTimeout(go,50);go()}
-  else document.title='Fair-Play Radar';
+  setMeta(r?'research':'analyze');
+  if(r){const go=()=>window.fprOpenResearch?window.fprOpenResearch():setTimeout(go,50);go()}
 }
-addEventListener('hashchange',route);route();
+// Switch views without reloading, so analysis results survive a visit to the research page.
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href^="/"]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey||a.target)return;
+  const u=new URL(a.href);if(u.origin!==location.origin||!['/','/research'].includes(u.pathname.replace(/\/$/,'')||'/'))return;
+  e.preventDefault();history.pushState(null,'',u.pathname+u.hash);route();
+  if(u.hash){const t=document.getElementById(u.hash.slice(1));if(t)setTimeout(()=>t.scrollIntoView(),60)}else scrollTo(0,0);
+});
+addEventListener('popstate',route);addEventListener('hashchange',route);route();
 $('f').addEventListener('submit',analyze);
 $('q').addEventListener('input',render);
 $('flt').addEventListener('change',render);
