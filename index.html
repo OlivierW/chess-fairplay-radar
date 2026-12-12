@@ -85,6 +85,7 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
 .alerts{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:760px}
 .alerts h2{font-size:22px}.alerts form{margin-top:12px}.alerts input[type=email]{min-width:min(100%,260px)}
 .fine{font-size:13px;color:var(--mute);margin:10px 0 0;max-width:68ch}
+.alerts .hp,#acW{position:absolute;left:-9999px}#acIn button{margin-top:8px}
 .alerts .fine{font-size:13px;color:var(--mute);margin:10px 0 0}.alerts .hp{position:absolute;left:-9999px}
 #alMsg{font-size:14px;margin-top:8px;min-height:1.4em}
 @media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.board{margin:auto}}
@@ -222,6 +223,19 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
   </form>
   <div id="alMsg" role="status"></div>
   <p class="fine">We only use your email to tell you about alerts. We never share it. <a href="#" id="alR">Remove my email</a></p>
+</section></div>
+
+<div class="band" id="acctBand" hidden><section class="alerts" id="account" aria-labelledby="acT">
+  <h2 id="acT">Fair-Play Radar Pro</h2>
+  <p class="sub">$4 a month. Deep checks on your riskiest opponents (their last 20 games in Stockfish), with email alerts coming next. Cancel anytime.</p>
+  <form id="acF" hidden>
+    <label>Email<input type="email" id="acE" required autocomplete="email" placeholder="you@example.com"></label>
+    <input class="hp" id="acW" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button class="go" id="acB">Email me a sign-in link</button>
+  </form>
+  <div id="acIn" hidden><p id="acWho"></p><button class="go" id="acUp" type="button">Upgrade to Pro, $4/month</button> <button id="acBill" type="button">Manage billing</button> <button id="acOut" type="button">Sign out</button></div>
+  <div id="acMsg" role="status"></div>
+  <p class="fine">No passwords: we email you a one-time link. Payments are handled by Stripe; we never see your card. Fair-Play Radar is operated by O.T.W. Industries LLC.</p>
 </section></div>
 
 <footer class="band" style="padding-top:0"><p class="fine">Fair-Play Radar is not affiliated with, endorsed by or sponsored by Chess.com. "Chess.com" is a trademark of its owner. Game data comes from Chess.com's public API. Scores are estimates, not proof: report concerns to Chess.com rather than accusing players in public.</p></footer>
@@ -612,6 +626,7 @@ async function deepOne(o,tag=''){
 let deepRunning=false,deepStop=false;
 async function deepTop(k){
   if(deepRunning)return;
+  if(!canDeep()){proNote();return}
   const todo=rows.filter(o=>!o.confirmed&&o.profile&&!String(o.profile.status).startsWith('closed')&&!o.deep).sort((a,b)=>b.risk-a.risk).slice(0,k);
   if(!todo.length){$('dpS').textContent='Your riskiest active opponents already have a deep check (results are kept for 7 days).';return}
   deepRunning=true;deepStop=false;$('dpB').textContent='Stop deep checks';
@@ -731,10 +746,40 @@ async function reportPlayer(btn){
   setTimeout(()=>btn.textContent='Report',2500);
 }
 $('tb').addEventListener('click',e=>{const b=e.target.closest('.ec');if(!b)return;
-  if(b.classList.contains('rp'))reportPlayer(b);else if(b.classList.contains('dp')){const o=rows.find(x=>x.name===b.dataset.n);if(o)withEngine(()=>deepOne(o))}else runCheck(b.dataset.n)});
+  if(b.classList.contains('rp'))reportPlayer(b);else if(b.classList.contains('dp')){if(!canDeep()){proNote();return}const o=rows.find(x=>x.name===b.dataset.n);if(o)withEngine(()=>deepOne(o))}else runCheck(b.dataset.n)});
 $('dpB').addEventListener('click',()=>deepRunning?(deepStop=true,$('dpB').textContent='Stopping…'):deepTop(10));
 
 function msg(t){$('msg').textContent=t}
+
+/* ---------- Account and Pro ---------- */
+let ME=null;
+const canDeep=()=>!ME||!ME.open||!!ME.pro;   // before payments open, deep checks stay free for everyone
+function proNote(){$('dpS').innerHTML='Deep checks are part of Fair-Play Radar Pro ($4/month). <a href="#account">Sign in or upgrade</a>.'}
+async function api(path,body){
+  const r=await fetch(path,{method:body===undefined?'GET':'POST',headers:{'content-type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),credentials:'same-origin'});
+  return r.json().catch(()=>({ok:false,error:'Unexpected answer from the server.'}));
+}
+async function loadMe(){try{ME=await api('/api/me')}catch(e){ME=null}renderAcct()}
+function renderAcct(){
+  const show=!!(ME&&(ME.open||ME.signedIn));
+  $('acctBand').hidden=!show;if(!show)return;
+  $('acF').hidden=ME.signedIn;$('acIn').hidden=!ME.signedIn;
+  if(ME.signedIn){
+    const until=ME.until?new Date(ME.until*1000).toLocaleDateString():null;
+    $('acWho').textContent=`Signed in as ${ME.email}. `+(ME.pro?`Pro is active${until?` (renews or ends ${until})`:''}.`:'You are on the free plan.');
+    $('acUp').hidden=!!ME.pro;$('acBill').hidden=!ME.status;
+  }
+  const q=new URLSearchParams(location.search),m={'signin=ok':'You are signed in.','signin=expired':'That link expired or was already used. Ask for a new one.','signin=bad':'That sign-in link is not valid.','pro=thanks':'Thank you! Pro is being activated; it can take a few seconds.','pro=cancel':'Checkout cancelled. You have not been charged.'};
+  for(const k in m){const [a,b]=k.split('=');if(q.get(a)===b){$('acMsg').textContent=m[k];history.replaceState(null,'',location.pathname+location.hash)}}
+  if(q.get('pro')==='thanks')setTimeout(loadMe,4000);
+}
+$('acF').addEventListener('submit',async e=>{e.preventDefault();$('acB').disabled=true;
+  const d=await api('/api/login',{email:$('acE').value.trim(),website:$('acW').value});
+  $('acMsg').textContent=d.ok?'Check your email for a sign-in link (it expires in 20 minutes).':(d.error||'Something went wrong.');$('acB').disabled=false});
+$('acUp').addEventListener('click',async()=>{const d=await api('/api/checkout',{});if(d.url)location.href=d.url;else $('acMsg').textContent=d.error||'Could not start checkout.'});
+$('acBill').addEventListener('click',async()=>{const d=await api('/api/portal',{});if(d.url)location.href=d.url;else $('acMsg').textContent=d.error||'Could not open billing.'});
+$('acOut').addEventListener('click',async()=>{await api('/api/logout',{});$('acMsg').textContent='Signed out.';loadMe()});
+loadMe();
 
 async function alertsPost(remove){
   const email=$('alE').value.trim();if(!email){$('alMsg').textContent='Enter your email first.';return}
