@@ -144,11 +144,10 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
 <div class="band" id="elo" hidden>
   <h2 id="eloT">How suspected opponents moved your rating</h2>
   <p class="sub" id="eloS"></p>
-  <div class="tools" style="margin-top:12px"><label>Widest net: count as possible cheater from<select id="eloW"><option value="1">Risk ≥ 1%</option><option value="2">Risk ≥ 2%</option><option value="3" selected>Risk ≥ 3%</option><option value="5">Risk ≥ 5%</option></select></label></div>
   <div class="chart" id="eloF"><svg id="eloSvg" role="img" aria-label="Running total of rating points won or lost against confirmed, likely and possible cheaters"></svg></div>
-  <div class="key"><span><i style="background:var(--hi);height:3px;border-radius:0;vertical-align:3px"></i>Confirmed cheaters only (narrow net)</span><span><i style="background:var(--mid);height:3px;border-radius:0;vertical-align:3px"></i>+ likely cheaters</span><span><i style="background:var(--mid);opacity:.5;height:3px;border-radius:0;vertical-align:3px"></i>+ possible cheaters (wide net)</span><span><i style="background:var(--mid);opacity:.18;border-radius:2px"></i>Range between the nets</span></div>
-  <div class="scroll cmp"><table class="stack"><thead><tr><th>Opponent type</th><th>Games</th><th>You won</th><th>Net rating</th><th>Avg per game</th></tr></thead><tbody id="eloTb"></tbody></table></div>
-  <p class="sub" style="font-size:13px;margin-top:10px"><b>Why a wider net:</b> many cheaters are never banned, and the light ones (an engine for a few moves) leave almost no trace. So the confirmed line is a floor, not the full picture. The likely net uses the "Count as suspected" setting above; the wide net adds anyone whose risk is several times the usual ~1%. The truth is most likely inside the shaded range, and the wide net will also catch some honest players.</p>
+  <div class="key"><span><i style="background:var(--hi);height:3px;border-radius:0;vertical-align:3px"></i>Confirmed cheaters only</span><span><i style="background:var(--mid);height:3px;border-radius:0;vertical-align:3px"></i>Best estimate: every game weighted by the chance the opponent cheated</span><span><i style="background:var(--mid);opacity:.5;height:3px;border-radius:0;vertical-align:3px"></i>Confirmed + every "likely" opponent counted in full</span><span><i style="background:var(--mid);opacity:.18;border-radius:2px"></i>Plausible range</span></div>
+  <div class="scroll cmp"><table class="stack"><thead><tr><th>Opponent type</th><th>Games</th><th>You won</th><th>Net rating</th><th>Avg chance they cheated</th><th>Expected cost of cheating</th></tr></thead><tbody id="eloTb"></tbody></table></div>
+  <p class="sub" style="font-size:13px;margin-top:10px"><b>How to read it:</b> many cheaters are never banned, so the confirmed line alone misses part of the picture. But a risk score is a probability: most opponents at 5% or even 20% are honest, so counting all of them as cheaters would overstate the cost. The best estimate weights every game by the chance that opponent cheated (a game lost to someone at 5% counts as 5% of the loss; a confirmed cheater counts in full), so every signal counts without an arbitrary cut-off. The dashed line counts every "likely" opponent (the "Count as suspected" setting above) in full, as if all of them cheated.</p>
   <p class="sub" style="font-size:13px;margin-top:6px">To avoid circular results, opponents are judged only on evidence from outside your games with them: account closures, account age, later rating jumps, overall win rate and the deep check of their own recent games. Their accuracy and result against you don't count here. Rating refunds Chess.com gives after closing a cheater aren't separated out, so the confirmed line may understate what you got back.</p>
 </div>
 
@@ -480,46 +479,47 @@ const tsRO=new ResizeObserver(drawTS);tsRO.observe($('tsF'));
 $('tsTh').addEventListener('change',()=>{buildTS();buildElo()});
 
 /* ---------- Elo impact ---------- */
-// Running total of rating points won/lost against cheaters, under three nets:
-// confirmed only (floor), + likely (risk >= "Count as suspected"), + possible (risk >= widest-net setting).
+// Rating points won/lost against cheaters, as running totals:
+//   floor    = games vs confirmed cheaters only
+//   expected = every game weighted by the chance the opponent cheated (confirmed = 1)
+//   ceiling  = confirmed + every "likely" opponent (risk >= "Count as suspected") counted in full
 let myGames=[],elo=null;
-const NETS=[['conf','Confirmed (closed for fair play)'],['likely','Likely cheaters'],['poss','Possible cheaters'],['clean','Everyone else']];
 function buildElo(){
-  const th=+$('tsTh').value,wide=Math.min(+$('eloW').value,th),byName=new Map(rows.map(o=>[o.name.toLowerCase(),o]));
-  const cls=o=>{if(!o)return'clean';if(o.confirmed)return'conf';const r=score(o,true).risk;return r>=th?'likely':r>=wide?'poss':'clean'};
+  const th=+$('tsTh').value,byName=new Map(rows.map(o=>[o.name.toLowerCase(),o]));
+  const info=o=>{if(!o)return{c:'clean',p:0};if(o.confirmed)return{c:'conf',p:1};const r=score(o,true).risk;return{c:r>=th?'likely':'clean',p:r/100}};
   const groups={};
   for(const g of [...myGames].sort((a,b)=>a.end-b.end))(groups[g.tc]||=[]).push(g);
   const stats={},per={};
   for(const [tc,gs] of Object.entries(groups)){
-    gs.forEach((g,i)=>{g.d=i?g.r-gs[i-1].r:null;g.c=cls(byName.get(g.opp))});
+    gs.forEach((g,i)=>{g.d=i?g.r-gs[i-1].r:null;Object.assign(g,info(byName.get(g.opp)))});
     per[tc]=gs;
-    for(const g of gs){if(g.d==null)continue;const k=tc+'|'+g.c,st=stats[k]||={n:0,sum:0,w:0};st.n++;st.sum+=g.d;if(g.res==='win')st.w++}
+    for(const g of gs){if(g.d==null)continue;const k=tc+'|'+g.c,st=stats[k]||={n:0,sum:0,w:0,p:0,exp:0};st.n++;st.sum+=g.d;st.p+=g.p;st.exp+=g.p*g.d;if(g.res==='win')st.w++}
   }
   const main=Object.keys(per).sort((a,b)=>per[b].length-per[a].length)[0];
   if(!main){$('elo').hidden=true;return}
-  const gs=per[main];let c1=0,c2=0,c3=0;
-  const line=gs.map(g=>{if(g.d!=null){if(g.c==='conf'){c1+=g.d;c2+=g.d;c3+=g.d}else if(g.c==='likely'){c2+=g.d;c3+=g.d}else if(g.c==='poss')c3+=g.d}
-    return{end:g.end,r:g.r,conf:c1,likely:c2,poss:c3,c:g.c,d:g.d,opp:g.opp}});
-  elo={main,line,stats,th,wide};
-  window.fprElo={main,stats,th,wide,totals:{conf:c1,likely:c2,poss:c3},games:gs.length};
-  const S=k=>stats[main+'|'+k]||{n:0,sum:0,w:0};
-  const avg=st=>st.n?(st.sum/st.n>0?'+':'')+(st.sum/st.n).toFixed(1):'—',sg=v=>(v>0?'+':v<0?'−':'±')+Math.abs(v);
+  const gs=per[main];let fl=0,ex=0,ce=0;
+  const line=gs.map(g=>{if(g.d!=null){ex+=g.p*g.d;if(g.c==='conf'){fl+=g.d;ce+=g.d}else if(g.c==='likely')ce+=g.d}
+    return{end:g.end,r:g.r,floor:fl,exp:ex,ceil:ce,c:g.c,d:g.d,p:g.p,opp:g.opp}});
+  elo={main,line,stats,th};
+  window.fprElo={main,th,totals:{floor:fl,expected:Math.round(ex*10)/10,ceiling:ce},games:gs.length};
+  const S=k=>stats[main+'|'+k]||{n:0,sum:0,w:0,p:0,exp:0};
+  const r0=v=>Math.round(v),sg=v=>{v=r0(v);return(v>0?'+':v<0?'−':'±')+Math.abs(v)};
   $('elo').hidden=false;
   $('eloT').textContent=`How cheaters moved your ${main} rating`;
-  const nC=S('conf').n,nL=S('likely').n,nP=S('poss').n;
-  $('eloS').innerHTML=`Running total of rating points you won or lost against cheaters, over ${gs.length} ${esc(main)} games. `+
-    `<b>Confirmed only: ${sg(c1)}</b> (${nC} game${nC===1?'':'s'}). `+
-    `<b>Adding likely cheaters: ${sg(c2)}</b> (${nC+nL}). `+
-    `<b>Wide net: ${sg(c3)}</b> (${nC+nL+nP}). `+
-    `Below zero means cheaters cost you points; you'd be at about ${gs[gs.length-1].r-c1} to ${gs[gs.length-1].r-c3} without those games, instead of ${gs[gs.length-1].r}.`;
-  const tr=[['Confirmed (closed)',S('conf')],[`Likely (risk ≥ ${th}%)`,S('likely')],[`Possible (risk ${wide}–${th}%)`,S('poss')],['Everyone else',S('clean')]];
-  $('eloTb').innerHTML=tr.map(([l,st])=>`<tr><td>${l}</td><td class="n">${st.n}</td><td class="n">${st.n?Math.round(100*st.w/st.n)+'%':'—'}</td><td class="n">${st.n?sg(st.sum):'—'}</td><td class="n">${avg(st)}</td></tr>`).join('');
+  const now=gs[gs.length-1].r,nC=S('conf').n,nL=S('likely').n;
+  $('eloS').innerHTML=`Rating points you won or lost because of cheating, as a running total over ${gs.length} ${esc(main)} games. `+
+    `<b>Best estimate: ${sg(ex)} points.</b> Counting only the ${nC} game${nC===1?'':'s'} against confirmed cheaters gives ${sg(fl)}; also counting the ${nL} game${nL===1?'':'s'} against likely cheaters in full gives ${sg(ce)}. `+
+    `Below zero means cheating cost you points: without it you'd be at about ${r0(now-ex)}, instead of ${now}.`;
+  const tr=[['Confirmed (closed)',S('conf')],[`Likely (risk ≥ ${th}%)`,S('likely')],[`Everyone else (risk < ${th}%)`,S('clean')]];
+  $('eloTb').innerHTML=tr.map(([l,st])=>`<tr><td>${l}</td><td class="n">${st.n}</td><td class="n">${st.n?Math.round(100*st.w/st.n)+'%':'—'}</td><td class="n">${st.n?sg(st.sum):'—'}</td>`+
+    `<td class="n">${st.n?(100*st.p/st.n<1?(100*st.p/st.n).toFixed(1):Math.round(100*st.p/st.n))+'%':'—'}</td><td class="n">${st.n?sg(st.exp):'—'}</td></tr>`).join('')+
+    `<tr><td>Total</td><td class="n">${gs.length-1}</td><td></td><td></td><td></td><td class="n"><b>${sg(ex)}</b></td></tr>`;
   drawElo();
 }
 function drawElo(){
   const s=$('eloSvg'),W=s.clientWidth,H=s.clientHeight;if(!W||!elo){s.innerHTML='';return}
-  const P=elo.line,n=P.length,L=48,R=W<520?60:84,T=14,B=26,iw=W-L-R,ih=H-T-B;
-  const vals=P.flatMap(p=>[p.conf,p.likely,p.poss]).concat(0);
+  const P=elo.line,n=P.length,L=48,R=W<520?44:96,T=14,B=26,iw=W-L-R,ih=H-T-B;
+  const vals=P.flatMap(p=>[p.floor,p.exp,p.ceil]).concat(0);
   let lo=Math.min(...vals),hi=Math.max(...vals);const pad=Math.max(8,(hi-lo)*.1);lo-=pad;hi+=pad;
   const step=hi-lo>200?50:hi-lo>80?20:10;lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
   const x=i=>L+(n<2?iw/2:iw*i/(n-1)),y=v=>T+ih-ih*(v-lo)/(hi-lo);
@@ -527,24 +527,19 @@ function drawElo(){
   for(let v=lo;v<=hi;v+=step)g+=`<line x1="${L}" x2="${L+iw}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v>0?'+':''}${v}</text>`;
   g+=`<line x1="${L}" x2="${L+iw}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ink)" stroke-width="1.5"/>`;
   const pts=k=>P.map((p,i)=>`${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`);
-  // shaded range between the narrow and the wide net
-  g+=`<polygon points="${pts('poss').join(' ')} ${pts('conf').reverse().join(' ')}" fill="var(--mid)" opacity=".16"/>`;
-  g+=`<polyline points="${pts('poss').join(' ')}" fill="none" stroke="var(--mid)" stroke-width="2" stroke-dasharray="5 4" opacity=".8"/>`;
-  g+=`<polyline points="${pts('likely').join(' ')}" fill="none" stroke="var(--mid)" stroke-width="2.5"/>`;
-  g+=`<polyline points="${pts('conf').join(' ')}" fill="none" stroke="var(--hi)" stroke-width="2.5"/>`;
-  // a dot on each game against a confirmed or likely cheater: down = you lost points
-  P.forEach((p,i)=>{if(p.c==='conf'||p.c==='likely'){const k=p.c==='conf'?'conf':'likely';
-    g+=`<circle cx="${x(i)}" cy="${y(p[k])}" r="3.5" fill="${p.c==='conf'?'var(--hi)':'var(--mid)'}"><title>${esc(p.opp)}: ${p.d>0?'+':''}${p.d} (${p.c==='conf'?'confirmed':'likely'})</title></circle>`}});
-  // end labels, nudged apart so they never overlap
-  const ends=[['conf','var(--hi)'],['likely','var(--mid)'],['poss','var(--mid)']].map(([k,c])=>({k,c,v:P[n-1][k],yy:y(P[n-1][k])})).sort((a,b)=>a.yy-b.yy);
+  g+=`<polygon points="${pts('ceil').join(' ')} ${pts('floor').reverse().join(' ')}" fill="var(--mid)" opacity=".16"/>`;
+  g+=`<polyline points="${pts('ceil').join(' ')}" fill="none" stroke="var(--mid)" stroke-width="2" stroke-dasharray="5 4" opacity=".8"/>`;
+  g+=`<polyline points="${pts('floor').join(' ')}" fill="none" stroke="var(--hi)" stroke-width="2.5"/>`;
+  g+=`<polyline points="${pts('exp').join(' ')}" fill="none" stroke="var(--mid)" stroke-width="3"/>`;
+  P.forEach((p,i)=>{if(p.c==='conf'||p.c==='likely'){const k=p.c==='conf'?'floor':'ceil';
+    g+=`<circle cx="${x(i)}" cy="${y(p[k])}" r="3.5" fill="${p.c==='conf'?'var(--hi)':'var(--mid)'}"><title>${esc(p.opp)}: ${p.d>0?'+':''}${p.d} (${p.c==='conf'?'confirmed':'likely, '+Math.round(100*p.p)+'% chance'})</title></circle>`}});
+  const ends=[['floor','var(--hi)','confirmed'],['exp','var(--mid)','best est.'],['ceil','var(--mid)','+ likely']].map(([k,c,nm])=>({c,nm,v:Math.round(P[n-1][k]),yy:y(P[n-1][k])})).sort((a,b)=>a.yy-b.yy);
   for(let i=1;i<ends.length;i++)if(ends[i].yy-ends[i-1].yy<14)ends[i].yy=ends[i-1].yy+14;
-  const nm={conf:'confirmed',likely:'+ likely',poss:'wide net'};
-  for(const e of ends)g+=`<text x="${L+iw+6}" y="${e.yy+4}" style="fill:${e.c};font-weight:700">${e.v>0?'+':''}${e.v}${W<520?'':' '+nm[e.k]}</text>`;
+  for(const e of ends)g+=`<text x="${L+iw+6}" y="${e.yy+4}" style="fill:${e.c};font-weight:700">${e.v>0?'+':''}${e.v}${W<520?'':' '+e.nm}</text>`;
   const ticks=W<520?3:6;
   for(let t=0;t<ticks;t++){const i=Math.round(t*(n-1)/Math.max(1,ticks-1));g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${esc(dlabel(dkey(new Date(P[i].end*1000))))}</text>`}
   s.innerHTML=g;
 }
-$('eloW').addEventListener('change',buildElo);
 const eloRO=new ResizeObserver(drawElo);eloRO.observe($('eloF'));
 
 function render(){
