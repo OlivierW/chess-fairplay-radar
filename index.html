@@ -98,7 +98,8 @@ button.busy:not(.go):not(.det)::after{opacity:.35}
 .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:12px}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:14px}
-th{font-size:13px;color:var(--mute);font-weight:600;cursor:pointer;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600;cursor:pointer;white-space:normal;line-height:1.3}
+.scroll{overflow-x:auto;max-width:100%}
 td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 a{color:inherit}
 .bar{display:flex;align-items:center;gap:8px;white-space:nowrap;min-width:110px}
@@ -148,7 +149,7 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
 .is-pro .plist li::before{background:var(--lo)}
 .plist li.soon::before{content:"…";background:var(--line);color:var(--ink)}
 .plist b{display:block}.plist small{color:var(--mute);font-size:14px}
-.pronote{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--card);border:1px solid var(--mid);border-radius:10px;padding:10px 14px}
+.pronote{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--card);border:1px solid var(--mid);border-radius:10px;padding:10px 14px;margin-bottom:14px}
 .dp.lock{opacity:.85}
 .alerts .fine{font-size:13px;color:var(--mute);margin:10px 0 0}.alerts .hp{position:absolute;left:-9999px}
 #acMsg{font-size:14px;margin-top:8px;min-height:1.4em}
@@ -223,7 +224,7 @@ h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 6px}
     <button id="dpB" type="button">Deep-check top 10</button>
     <button id="cp" type="button">Copy as CSV</button>
   </div>
-  <p class="sub" id="dpS" style="margin:8px 0 0"></p>
+  <p class="sub" id="dpS" style="margin:8px 0 12px"></p>
   <div class="scroll"><table class="stack" id="tb"><thead><tr>
     <th data-k="risk">Cheat risk</th><th data-k="name">Opponent</th><th data-k="games">Games</th><th data-k="score">Their score</th><th data-k="rating">Rating then → now</th><th data-k="age">Account age</th><th data-k="accX">Accuracy vs. expected</th><th>Why</th><th data-k="deepZ">Deep check (20 games)</th><th>Engine check (games vs. you)</th>
   </tr></thead><tbody></tbody></table></div>
